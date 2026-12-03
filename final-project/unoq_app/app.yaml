@@ -1,0 +1,5 @@
+name: Snow-Q
+description: "On-device LLM snowman: MQTT commands -> local LLM plan -> validated skills (sign, scarf, arm, hat IMU, camera person detector)"
+icon: ⛄
+ports: []
+bricks: []
