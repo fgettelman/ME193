@@ -304,6 +304,23 @@ class Snow:
                 self.set_state(IDLE, "")
 
     # ------------------------------------------------------------ skills
+    def builtin(self, name):
+        """Live value for {name} in a reply when no plan step read it."""
+        w = self.world
+        if name in ("yaw", "pitch", "roll", "tilt"):
+            return round(float(self.p.get(name, 0)), 1) if self.p.get("imu_ok") else None
+        if name == "accel":
+            return round(float(self.p.get("amag", 0)), 2) if self.p.get("imu_ok") else None
+        if name == "visitors":
+            return w.visitors
+        if name == "near":
+            return ("yes" if w.near else "no") if w.cam == "ok" else None
+        if name == "people":
+            return w.people if w.cam == "ok" else None
+        if name == "angle":
+            return self.p.get("servo")
+        return None
+
     def sleep(self, s):
         if self.cancel.wait(max(0.0, s)):
             raise P.Cancelled("stopped")

@@ -152,6 +152,18 @@ class Execution(unittest.TestCase):
         self.run_text(snow, "what is your yaw and how many visitors")
         self.assertEqual(replies(sent), ["yaw=12.5 visitors=3"])
 
+    def test_small_model_mistakes_still_answer(self):
+        # seen on the board with Qwen2.5-0.5B: read tilt, then reply only "I am done"
+        snow, sent = make('{"steps":[{"skill":"imu_read","args":{"field":"tilt"}},'
+                          '{"skill":"mqtt_reply","args":{"topic":"fred","msg":"I am done"}}]}')
+        self.run_text(snow, "tell me the hat's tilt on topic fred")
+        self.assertEqual(replies(sent, "fred"), ["I am done (tilt = 2.0)"])
+        # ... and {visitors} in the reply without a visitor_count step
+        snow, sent = make('{"steps":[{"skill":"mqtt_reply","args":{"topic":"fiona","msg":"I have seen {visitors} visitors."}}]}')
+        snow.world.visitors = 4
+        self.run_text(snow, "how many visitors have you had?")
+        self.assertEqual(replies(sent), ["I have seen 4 visitors."])
+
     def test_auto_done_and_invalid_plan(self):
         snow, sent = make('{"steps":[{"skill":"arm_wave","args":{"times":1}}]}')
         self.run_text(snow, "wave")

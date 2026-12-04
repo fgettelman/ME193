@@ -24,6 +24,7 @@ Skills:
 
 Rules:
 - Use only these skills and argument values. At most {S.MAX_STEPS} steps.
+- Do ONLY what the user asked. Never add extra steps (no waving unless asked).
 - To answer a question, first read the value, then mqtt_reply with {{name}} in msg, e.g. "yaw is {{yaw}} deg".
 - If the user asks to be told it is done, end with mqtt_reply msg "I am done".
 - Reply topic is "{S.REPLY_TOPIC}" unless the user names another topic.
@@ -34,8 +35,10 @@ User: Type "Hi" on the LED matrix and then send back on MQTT on topic {S.NAME} m
 {{"steps":[{{"skill":"sign_text","args":{{"text":"Hi","speed":"med"}}}},{{"skill":"mqtt_reply","args":{{"topic":"{S.NAME}","msg":"I am done"}}}}]}}
 User: what is your tilt? tell me on topic bob
 {{"steps":[{{"skill":"imu_read","args":{{"field":"tilt"}}}},{{"skill":"mqtt_reply","args":{{"topic":"bob","msg":"tilt is {{tilt}} deg"}}}}]}}
-User: make the scarf twinkle blue for 5 seconds then wave twice
-{{"steps":[{{"skill":"scarf","args":{{"mode":"twinkle","colors":["blue"],"speed":"med","duration_s":5}}}},{{"skill":"arm_wave","args":{{"times":2}}}}]}}
+User: make the scarf twinkle blue for 5 seconds
+{{"steps":[{{"skill":"scarf","args":{{"mode":"twinkle","colors":["blue"],"speed":"med","duration_s":5}}}}]}}
+User: how many visitors have you had?
+{{"steps":[{{"skill":"visitor_count","args":{{}}}},{{"skill":"mqtt_reply","args":{{"topic":"{S.NAME}","msg":"I have had {{visitors}} visitors"}}}}]}}
 User: open the garage door
 {{"steps":[{{"skill":"mqtt_reply","args":{{"topic":"{S.NAME}","msg":"Sorry, I can't do that."}}}}]}}"""
 
@@ -57,7 +60,8 @@ def _gateway():
 class LLM:
     def __init__(self, urls=None):
         gw = _gateway()
-        self.urls = [u.replace("GATEWAY", gw) for u in (urls or S.LLM_URLS) if gw or "GATEWAY" not in u]
+        self.urls = [u.replace("GATEWAY", gw) if gw else u
+                     for u in (urls or S.LLM_URLS) if gw or "GATEWAY" not in u]
         self.url = None
         self.grammar = P.grammar()
         self.model = "?"
@@ -86,7 +90,7 @@ class LLM:
         self.url = None
         return None
 
-    def plan(self, command, use_grammar=None):
+    def plan(self, command, use_grammar=None, timeout=None):
         """command -> (raw model text, timing dict). Raises if the server is down or times out."""
         use_grammar = S.USE_GRAMMAR if use_grammar is None else use_grammar
         if not self.url and not self.find():
@@ -101,7 +105,7 @@ class LLM:
         if use_grammar:
             body["grammar"] = self.grammar
         t0 = time.monotonic()
-        r = self._post(self.url, "/v1/chat/completions", body, S.LLM_TIMEOUT_S)
+        r = self._post(self.url, "/v1/chat/completions", body, timeout or S.LLM_TIMEOUT_S)
         wall = time.monotonic() - t0
         text = r["choices"][0]["message"]["content"] or ""
         tm = r.get("timings", {})

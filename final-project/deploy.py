@@ -22,7 +22,7 @@ import tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.join(HERE, "unoq_app")
-BOARD_HOST = "10.247.137.128"
+BOARD_HOST = "10.247.137.90"
 APP_ID = "user:snow-q"
 REMOTE_DIR = "~/ArduinoApps/snow-q"
 CONTAINER = "snow-q-main-1"
@@ -55,16 +55,23 @@ def stop_others():
 
 def deploy(host):
     print(f"Uploading unoq_app/ to {host}, then restarting Snow-Q (the sketch recompiles: about a minute)")
+    # Snow-Q becomes the board's default app (starts on boot). Otherwise the old default
+    # (Campus Nav) starts at boot and fights Snow-Q for the microcontroller.
     remote = (f"mkdir -p {REMOTE_DIR} && tar -xzf - -C {REMOTE_DIR} 2>/dev/null"
               f" && {stop_others()}"
               f" arduino-app-cli app stop {APP_ID} >/dev/null 2>&1;"
-              f" arduino-app-cli app start {APP_ID} 2>&1 | grep -iE 'error|started|fail'"
-              f" ; sleep 20 && docker logs --tail 15 {CONTAINER} 2>&1")
+              f" out=$(arduino-app-cli app start {APP_ID} 2>&1);"
+              f" echo \"$out\" | grep -iE 'error|started|fail' | grep -v 'decode loop';"
+              f" if echo \"$out\" | grep -q 'Failed uploading'; then"
+              f"   echo 'UPLOAD TO THE MICROCONTROLLER FAILED (another app or App Lab flashing at the same time?)';"
+              f"   exit 3; fi;"
+              f" arduino-app-cli properties set default {REMOTE_DIR.replace('~', '/home/arduino')} >/dev/null 2>&1;"
+              f" sleep 20; docker logs --tail 15 {CONTAINER} 2>&1")
     return ssh(host, remote, stdin=app_tarball()) == 0
 
 
 def upload_models(host):
-    files = ["deploy.prototxt", "mobilenet_iter_73000.caffemodel"]
+    files = ["ssd_mobilenet_v1_12.onnx"]
     for f in files:
         if not os.path.exists(os.path.join(HERE, "models", f)):
             raise SystemExit(f"models/{f} missing: see README (curl lines under 'Person detector')")
@@ -72,7 +79,7 @@ def upload_models(host):
     with tarfile.open(fileobj=buf, mode="w") as tar:
         for f in files:
             tar.add(os.path.join(HERE, "models", f), arcname=f)
-    print("Uploading MobileNet-SSD (23 MB) to the board ...")
+    print("Uploading SSD-MobileNet ONNX (29 MB) to the board ...")
     return ssh(host, f"mkdir -p {REMOTE_DIR}/python/models && tar -xf - -C {REMOTE_DIR}/python/models"
                      f" && ls -la {REMOTE_DIR}/python/models", stdin=buf.getvalue()) == 0
 

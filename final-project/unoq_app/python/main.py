@@ -57,7 +57,9 @@ def llm_keeper():
         if u and warmed != u:
             try:
                 t = time.monotonic()
-                llm.plan("wave once")             # fills the system-prompt cache; result ignored
+                # Fills the system-prompt cache; result ignored. Cold, the ~1000-token system
+                # prompt takes over a minute at ~13 tok/s on the A53s, so wait long enough.
+                llm.plan("wave once", timeout=300)
                 print(f"LLM {llm.model} at {u}, warm-up {time.monotonic() - t:.1f} s")
                 warmed = u
             except Exception as e:

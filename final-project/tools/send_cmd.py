@@ -97,6 +97,10 @@ def main():
                               f"({llm.get('gen_tokens')} tok)")
                 extra += f" exec={d.get('exec_ms')}ms" + ("" if d.get("ok") else f" ERROR {d.get('error')}")
             print(f"[{i + 1}/{a.n}] {ms:7.0f} ms  <- {box['reply']!r}{extra}")
+            if d.get("plan") and d.get("path") == "llm" and a.n == 1:
+                print("        plan: " + " -> ".join(
+                    f"{s['skill']}({', '.join(f'{k}={v}' for k, v in s['args'].items())})"
+                    for s in d["plan"]["steps"]))
         else:
             print(f"[{i + 1}/{a.n}] no reply within {a.timeout} s")
         if i < a.n - 1:

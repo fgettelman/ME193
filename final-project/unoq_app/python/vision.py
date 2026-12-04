@@ -1,12 +1,12 @@
 """
-Camera + person-detection neural net (MobileNet-SSD, Caffe, run by OpenCV's dnn module).
+Camera + person-detection neural net: SSD-MobileNet-v1 (COCO, ONNX model zoo) run by onnxruntime.
 
-Why MobileNet-SSD: ~23 MB, a real CNN detector with a "person" class, runs through
-OpenCV (already in the app container: vault-lock used cv2 there), no extra
-runtime to install. ~0.1-0.3 s/frame on the A53 at 300x300, so 3 fps uses about
-one core and leaves the rest for the LLM. Rejected: YOLO-nano (needs onnxruntime
-or ultralytics in the container), HOG (not a neural net), App Lab detection
-brick (unverified on this board, and less to explain in the report).
+Why: ~29 MB, a real CNN detector with a "person" class, CPU-only. First choice was
+the Caffe MobileNet-SSD through OpenCV's dnn module, but the App Lab container's
+OpenCV 4.13 is built WITHOUT dnn and is pinned (pip can't replace it), so the
+same detector family runs through onnxruntime instead; OpenCV only grabs frames.
+Rejected: YOLO-nano (bigger runtime), HOG (not a neural net), App Lab detection
+brick (unverified on this board). ~3 fps leaves most of the CPU for the LLM.
 
 "Close" = the biggest person box covers >= NEAR_AREA of the frame for
 NEAR_FRAMES frames in a row. "Left" = no person for LEAVE_S seconds.
@@ -23,16 +23,21 @@ import time
 
 import settings as S
 
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")   # no warning spam while the webcam is unplugged
 try:
     import cv2
 except ImportError:
     cv2 = None
+try:
+    import onnxruntime as ort
+except ImportError:
+    ort = None
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROTO = os.path.join(HERE, S.MODEL_DIR, "deploy.prototxt")
-WEIGHTS = os.path.join(HERE, S.MODEL_DIR, "mobilenet_iter_73000.caffemodel")
+MODEL = os.path.join(HERE, S.MODEL_DIR, "ssd_mobilenet_v1_12.onnx")
 SNAP_DIR = os.path.join(HERE, "snapshots")
-PERSON = 15                       # VOC class id used by this MobileNet-SSD
+PERSON = 1                        # COCO class id for "person" in this model
 
 
 class Vision:
@@ -65,16 +70,28 @@ class Vision:
             cap.release()
         return None
 
+    def load(self):
+        so = ort.SessionOptions()
+        so.intra_op_num_threads = S.CV_THREADS          # leave cores for the LLM
+        self.net = ort.InferenceSession(MODEL, so, providers=["CPUExecutionProvider"])
+        self.inp = self.net.get_inputs()[0].name
+        self.outs = {}
+        for o in self.net.get_outputs():                # names differ between exports: match by meaning
+            for key in ("boxes", "classes", "scores", "num"):
+                if key in o.name:
+                    self.outs[key] = o.name
+
     def detect(self, frame):
-        """-> list of (conf, area_fraction) for people."""
-        blob = cv2.dnn.blobFromImage(cv2.resize(frame, (300, 300)), 0.007843, (300, 300), 127.5)
-        self.net.setInput(blob)
-        out = self.net.forward()                 # (1, 1, N, 7): _, class, conf, x0, y0, x1, y1
+        """-> list of (conf, area_fraction) for people. frame: BGR uint8."""
+        rgb = cv2.cvtColor(cv2.resize(frame, (300, 300)), cv2.COLOR_BGR2RGB)
+        res = self.net.run([self.outs[k] for k in ("boxes", "classes", "scores", "num")],
+                           {self.inp: rgb[np.newaxis].astype(np.uint8)})
+        boxes, classes, scores, num = res
         people = []
-        for d in out[0, 0]:
-            if int(d[1]) == PERSON and d[2] >= S.PERSON_CONF:
-                x0, y0, x1, y1 = [min(max(float(v), 0.0), 1.0) for v in d[3:7]]
-                people.append((float(d[2]), (x1 - x0) * (y1 - y0)))
+        for i in range(int(num[0])):
+            if int(classes[0][i]) == PERSON and scores[0][i] >= S.PERSON_CONF:
+                y0, x0, y1, x1 = [min(max(float(v), 0.0), 1.0) for v in boxes[0][i]]
+                people.append((float(scores[0][i]), (x1 - x0) * (y1 - y0)))
         return people
 
     def snapshot(self, timeout=3.0):
@@ -89,12 +106,15 @@ class Vision:
         if cv2 is None:
             w.cam = "no OpenCV"
             return
-        cv2.setNumThreads(S.CV_THREADS)
-        if not (os.path.exists(PROTO) and os.path.exists(WEIGHTS)):
+        cv2.setNumThreads(1)
+        if ort is None:
+            w.cam = "no onnxruntime"
+            return
+        if not os.path.exists(MODEL):
             w.cam = "no model (deploy.py --models)"
             return
         try:
-            self.net = cv2.dnn.readNetFromCaffe(PROTO, WEIGHTS)
+            self.load()
         except Exception as e:
             w.cam = f"model error {e}"
             return
@@ -105,7 +125,7 @@ class Vision:
                 self.cap = self.open_camera()
                 if self.cap is None:
                     w.cam = "not found"
-                    time.sleep(3)
+                    time.sleep(10)
                     continue
             t0 = time.monotonic()
             # Drop stale buffered frames so we see "now", then use the newest.
@@ -155,10 +175,10 @@ class Vision:
 
 def bench(frames=30):
     """Detector speed on synthetic frames (python3 vision.py on the board)."""
-    import numpy as np
     from core import World
     v = Vision(World())
-    v.net = cv2.dnn.readNetFromCaffe(PROTO, WEIGHTS)
+    v.load()
+    print("outputs:", v.outs)
     img = (np.random.rand(S.CAM_H, S.CAM_W, 3) * 255).astype("uint8")
     v.detect(img)
     t = time.monotonic()

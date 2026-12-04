@@ -3,14 +3,21 @@
 Fill these in from the tools named in each section (README → Test plan). "—" = not measured yet.
 
 ## Stage 0: Bridge RPC round trip (`/bench`, n = 50)
-| median ms | p95 ms | min | max |
-|---|---|---|---|
-| — | — | — | — |
+| median ms | p95 ms | min | max | date |
+|---|---|---|---|---|
+| 5.71 | 6.05 | 5.22 | 18.56 | 2026-12-03, board idle (Python ping -> sketch -> back) |
+
+Stage 0 bring-up (2026-12-03): sketch compiled and Bridge answered first try; MPU-6050 found on header
+SDA/SCL at 0x68, gyro bias (-0.54, 0.44, -0.91) deg/s, |a| = 0.99 g and tilt 0.1 deg at rest;
+/test sign: scrolling text and all 6 icons seen on the matrix. /test scarf and /test arm ran without
+errors (arm clamp 150 -> 120 reported) but with no LEDs plugged in and the servo unpowered, so the
+physical LED and servo checks are still to do.
 
 ## Stage 1: end-to-end MQTT latency (publish → reply), `tools/send_cmd.py --n 20`
 | path | where | n | median ms | p95 ms | notes |
 |---|---|---|---|---|---|
 | fast | laptop simulation (fake board, real broker) | 4 | 697 | 787 | 2026-12-02; ~505 ms is the sign "Hi" display before replying, rest is broker round trip |
+| fast | board | 1 | 1892 | — | first run; exec 1520 ms = 1.5 s showing "Hi" before replying |
 | fast | board | 20 | — | — | |
 | LLM (`llm:` prefix) | board | 10 | — | — | |
 

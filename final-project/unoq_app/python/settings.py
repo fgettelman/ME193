@@ -23,7 +23,7 @@ QUEUE_MAX = 2                     # commands waiting behind the one running
 LLM_URLS = ["http://127.0.0.1:8085", "http://host.docker.internal:8085", "http://172.17.0.1:8085",
             "http://GATEWAY:8085"]   # GATEWAY = the container's default route, filled in at runtime
 LLM_MAX_TOKENS = 160
-LLM_TIMEOUT_S = 20                # HTTP timeout (prompt eval + generation)
+LLM_TIMEOUT_S = 30                # per command, prompt cache warm (measured 2.5-6 s); cold start is >60 s
 USE_GRAMMAR = True                # Stage 3; False reproduces Stage 2 (free-form JSON)
 FAST_PATH = True                  # regex shortcut for "write X on the matrix [then reply]"
 

@@ -250,14 +250,18 @@ class Cancelled(Exception):
 VAR_RE = re.compile(r"\{([a-z_]{1,16})\}")
 
 
-def fill(msg, vars_):
+def fmt(v):
+    return f"{v:.1f}" if isinstance(v, float) else str(v)
+
+
+def fill(msg, vars_, builtin=None):
+    """{name} -> a result from an earlier step, else a live value (builtin(name)), else left as is.
+    The live fallback means a reply is right even when a small model forgot the read step."""
     def sub(m):
         v = vars_.get(m.group(1))
-        if v is None:
-            return m.group(0)
-        if isinstance(v, float):
-            return f"{v:.1f}"
-        return str(v)
+        if v is None and builtin:
+            v = builtin(m.group(1))
+        return m.group(0) if v is None else fmt(v)
     return VAR_RE.sub(sub, msg)
 
 
@@ -275,6 +279,7 @@ class Executor:
         vars_, results = {}, []
         deadline = time.monotonic() + S.PLAN_TIMEOUT_S
         replied = False
+        pending = []                      # names read but not yet sent in a reply
         for i, st in enumerate(steps, 1):
             if self.ctx.cancel.is_set():
                 raise Cancelled(f"stopped at step {i}/{len(steps)}")
@@ -283,7 +288,14 @@ class Executor:
             self.ctx.on_step(i, len(steps), st["skill"])
             args = dict(st["args"])
             if st["skill"] == "mqtt_reply":
-                args["msg"] = fill(args["msg"], vars_)
+                msg = args["msg"]
+                # Values read since the last reply that this reply doesn't mention: add them, so
+                # "read tilt -> reply 'I am done'" still tells the user the tilt.
+                unsent = [k for k in pending if "{" + k + "}" not in msg]
+                args["msg"] = fill(msg, vars_, getattr(self.ctx, "builtin", None))
+                if unsent and not VAR_RE.search(msg):
+                    args["msg"] += " (" + ", ".join(f"{k} = {fmt(vars_[k])}" for k in unsent) + ")"
+                pending = []
                 replied = True
             t0 = time.monotonic()
             res = self.skills[st["skill"]](self.ctx, args)
@@ -293,10 +305,16 @@ class Executor:
             if res is not None:
                 if name:
                     vars_[name] = res
+                    if st["skill"] != "mqtt_reply" and name not in pending:
+                        pending.append(name)
                 vars_["value"] = res
             results.append(res)
         if not replied:
-            self.ctx.publish(S.REPLY_TOPIC, "I am done")
+            # The plan read something but forgot to send it: send it anyway (small models do this).
+            if pending:
+                self.ctx.publish(S.REPLY_TOPIC, ", ".join(f"{k} = {fmt(vars_[k])}" for k in pending))
+            else:
+                self.ctx.publish(S.REPLY_TOPIC, "I am done")
         return results, vars_
 
 

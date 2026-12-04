@@ -96,7 +96,7 @@ and `curl -L -o models/mobilenet_iter_73000.caffemodel https://raw.githubusercon
 |---|---|---|
 | 0 bring-up | `deploy.py --models`, `deploy.py`, then `send_cmd.py "/test all"`, `send_cmd.py /bench` | sign scrolls + 6 icons; LEDs 1–8 light in order then twinkle; arm 0/60/120, 150 clamped to 120, waves; IMU found on Qwiic with sane tilt; cam `ok` with fps > 1; RPC median recorded |
 | 1 fixed command | `send_cmd.py --n 20 --gap 3 'Type "Hi" … "I am done"'`; `/status` during it; `/stop` | "Hi" on the matrix, reply `I am done` 20/20; median/p95 recorded |
-| 2 model (no grammar) | `deploy.py --setup-llm --all`; for each model: `deploy.py --llm use <m>`, then `bench_llm.py --url http://10.247.137.128:8085 --grammar off --ssh arduino@10.247.137.128 --tag <m>-free` | table row per model; pick one |
+| 2 model (no grammar) | `deploy.py --setup-llm --all`; for each model: `deploy.py --llm use <m>`, then `bench_llm.py --url http://10.247.137.90:8085 --grammar off --ssh arduino@10.247.137.90 --tag <m>-free` | table row per model; pick one |
 | 3 grammar | same with `--grammar on` | parse/valid = 100 %; before/after table |
 | 4 skills | `send_cmd.py "llm: write Hi on the LED matrix and then tell me over MQTT that it is done"`, "what is your yaw?", "wave your arm 3 times then say done", "how many visitors have you had?" | correct actions + replies with real values |
 | 5 camera NN | `/debug vision` + `send_cmd.py --listen`; walk toward it, note the distance it triggers; leave it alone 1 h for false triggers; `/test cam` while `bench_llm.py` runs (fps with LLM) | trigger at ~1 m, 0–1 false triggers/hour |

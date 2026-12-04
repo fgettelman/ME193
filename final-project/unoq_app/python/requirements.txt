@@ -1,2 +1,4 @@
 numpy
 paho-mqtt>=2.0
+# person detector runtime (the container's OpenCV has no dnn module and can't be replaced)
+onnxruntime>=1.20
