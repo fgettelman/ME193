@@ -46,7 +46,8 @@ NEAR_FRAMES = 3                   # consecutive frames before reacting
 LEAVE_S = 20                      # no person for this long = left
 PERSON_CONF = 0.5
 SIGN_HOLD_S = 20                  # text stays this long, then back to the snowflake
-TWINKLE_S = 4                     # tap reaction length
+TWINKLE_S = 4                     # tap reaction length (at least; stretched to the message)
+TAP_TEXT = "HAPPY HOLIDAYS!"       # scrolls on the sign when the hat is tapped
 
 # --- IMU (MPU-6050 in the hat; filter runs on the MCU) ------------------------
 TAP_MG = 600                      # |a| - 1 g spike, milli-g (calibrate with tools/imu_log.py)

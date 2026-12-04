@@ -422,11 +422,13 @@ class Snow:
         if p.get("taps", 0) > prev.get("taps", 0):
             self.taps_total += p["taps"] - prev.get("taps", 0)
             if not busy and not safe:
-                self.try_call(self.hw.scarf, "twinkle", ["all"], "fast", S.TWINKLE_S)
-                self.try_call(self.hw.sign_text, "BOOP!", "fast")
-                self.sign_until, self.sign_idle = now + S.TWINKLE_S + 2, False
+                # message first: the scarf twinkles for as long as the message takes to scroll by
+                dur = self.try_call(self.hw.sign_text, S.TAP_TEXT, "med") or S.TWINKLE_S
+                twinkle = max(S.TWINKLE_S, int(dur + 0.999))
+                self.try_call(self.hw.scarf, "twinkle", ["all"], "fast", twinkle)
+                self.sign_until, self.sign_idle = now + dur + 1, False
                 self.set_state(REACTING, "tap on the hat")
-                self.react_until = now + S.TWINKLE_S
+                self.react_until = now + twinkle
 
         # visitors (events from the vision thread)
         while not self.world.events.empty():

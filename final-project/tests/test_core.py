@@ -208,6 +208,8 @@ class Execution(unittest.TestCase):
         snow.tick()
         self.assertIn(("scarf", H.SCARF_MODES["twinkle"] | (2 << 4) | (0xFF << 8) | (S.TWINKLE_S << 16)),
                       snow.hw.bridge.calls)
+        pushed = [a for n, a in snow.hw.bridge.calls if n == "sign_push"]
+        self.assertEqual(pushed, H.pack_text("HAPPY HOLIDAYS!"))
         snow.hw.bridge.state.update(safe=1, tilt=70)
         snow.tick()
         self.assertTrue(replies(sent)[-1].startswith("ALERT"))

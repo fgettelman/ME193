@@ -29,20 +29,28 @@ LLM path breakdown (board, median, from the debug topic):
 ## Stage 2: model comparison (no grammar), `tools/bench_llm.py --grammar off`, 42 commands
 | model | load s | RSS MB | prompt tok/s | gen tok/s | temp °C | parse % | valid % | correct % | median s | p95 s |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Qwen2.5-0.5B Q4_K_M | — | — | — | — | — | — | — | — | — | — |
+| Qwen2.5-0.5B Q4_K_M | 3.8 | 630 | 12 | 8.8 | 41→57 | 88 | 67 | 36 | 4.1 | 6.2 |
 | Llama-3.2-1B Q4_K_M | — | — | — | — | — | — | — | — | — | — |
 | Qwen2.5-1.5B Q4_K_M | — | — | — | — | — | — | — | — | — | — |
 
 ## Stage 3: grammar before/after (chosen model)
 | | parse % | valid % | correct % | median s | gen tokens |
 |---|---|---|---|---|---|
-| free-form JSON | — | — | — | — | — |
-| GBNF grammar | — | — | — | — | — |
+| free-form JSON (Qwen2.5-0.5B) | 88 | 67 | 36 | 4.1 | 28 |
+| GBNF grammar (Qwen2.5-0.5B) | 100 | 95 | 45 | 4.5 | 31 |
+
+2026-12-04, 42 commands, temperature 0, prompt cache warm. "correct" is strict (exact skills in order).
+Of the 23 grammar-run misses, 12 are harmless at run time because of the executor's fallbacks: a value
+read but not sent is sent anyway, and an extra "I am done" reply or 1 s wait changes nothing the user
+sees. The real errors are a wrong skill (christmas tree -> arm_set), a wrong mode (blue solid ->
+twinkle), copied example values, and acting on 5 of 7 refuse commands. Two of those (arm 180 and 300
+deg) were blocked by the validator before anything moved. Cold start (empty prompt cache) takes over
+60 s: the ~1000-token system prompt at 12 tok/s.
 
 ## Stage 5: camera neural net
 | | value |
 |---|---|
-| detector ms/frame (`python3 vision.py` on board) | — |
+| detector ms/frame (`python3 vision.py` on board, SSD-MobileNet-v1 ONNX, 2 threads) | 364 (max 2.8 fps), 2026-12-04 |
 | fps alone / while LLM generates | — / — |
 | RAM total (app + llama-server) | — |
 | trigger distance (NEAR_AREA = 0.12) | — |

@@ -49,7 +49,7 @@ A snowman figure with:
 Behaviors (autonomous, run continuously alongside MQTT):
 1. **Idle:** scarf off or very dim glow; sign shows a small snowflake icon.
 2. **Someone comes close** (camera NN detects a person whose bounding box exceeds a calibrated size threshold for N consecutive frames): **scarf lights up** (smooth fade to a warm color), sign scrolls `HI!`, arm waves once, visitor counter increments.
-3. **Hat is tapped** (IMU acceleration spike above threshold, debounced): **scarf blinks** in a **random twinkle pattern — each LED on its own random timer, not all at once** — for a few seconds, then returns to its previous state. Sign may show `BOOP!`.
+3. **Hat is tapped** (IMU acceleration spike above threshold, debounced): **scarf blinks** in a **random twinkle pattern — each LED on its own random timer, not all at once** — for a few seconds, then returns to its previous state. Sign scrolls `HAPPY HOLIDAYS!` (chosen by Fiona).
 4. **Person leaves** (no detection for ~20 s): scarf fades back to idle.
 5. **Knocked over** (IMU tilt > ~45° sustained): all actuators to safe state (scarf off, servo to rest), sign shows `!`, MQTT alert on `fiona`.
 
