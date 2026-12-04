@@ -41,6 +41,9 @@ class World:
         self.last_seen = 0.0
         self.visitors = 0
         self.events = queue.Queue()        # "arrived" / "left"
+        # Set while the LLM generates: the detector pauses, because llama.cpp slows ~6x
+        # (8.8 -> 1.5 tok/s, measured) when the CNN competes for the 4 cores.
+        self.pause = threading.Event()
 
 
 class Snow:
@@ -269,7 +272,11 @@ class Snow:
                 self.on_step(0, 0, "thinking (LLM)")
                 if not self.llm:
                     raise ConnectionError("no LLM configured")
-                raw, lt = self.llm.plan(payload)
+                self.world.pause.set()
+                try:
+                    raw, lt = self.llm.plan(payload)
+                finally:
+                    self.world.pause.clear()
                 tm["llm"] = lt
                 tm["raw"] = raw[:400]
                 t = time.monotonic()

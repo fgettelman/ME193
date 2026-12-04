@@ -121,6 +121,9 @@ class Vision:
         period = 1.0 / S.CAM_FPS
         n, t_rate = 0, time.monotonic()
         while True:
+            if w.pause.is_set():                         # LLM is thinking: give it the CPU
+                time.sleep(0.1)
+                continue
             if self.cap is None:
                 self.cap = self.open_camera()
                 if self.cap is None:

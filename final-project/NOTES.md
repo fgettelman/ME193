@@ -96,6 +96,13 @@ those LEDs. 16-level software PWM at 250 Hz in `loop()` gives fades and glow. **
 its own random timer (50–900 ms depending on speed), so they never blink together. A tap twinkle is a
 timed overlay; the sketch restores the previous scarf state by itself.
 
+## CPU sharing: the detector pauses while the LLM thinks
+Measured on the board: with the person detector (onnxruntime) running beside llama.cpp, generation
+fell from 8.8 to 1.5 tok/s and an LLM command took 27 s instead of 6.6 s. llama.cpp keeps 4 threads
+spinning in lockstep, so one busy core stalls all of them. *Chosen:* the vision thread pauses while a plan
+is generated (~4-5 s per command). Presence misses a few frames, which doesn't matter for "someone walked
+up". *Rejected:* fewer llama threads (slower all the time) and pinning cores (more setup, smaller gain).
+
 ## Public-broker hardening
 300-character limit, 1 command per 2 s, 2 queued at most, text limited to printable ASCII ≤ 40 characters
 for the sign, reply topics validated (no `#`/`+`, not our cmd topic), no shell or eval anywhere, no images

@@ -56,8 +56,25 @@ case "$1" in
     get_model qwen2.5-0.5b
     if [ "$2" = all ]; then get_model llama3.2-1b; get_model qwen2.5-1.5b; fi
     [ -e current ] || echo qwen2.5-0.5b > current
-    # start on boot
-    ( crontab -l 2>/dev/null | grep -v 'snowq/llm.sh'; echo "@reboot $D/llm.sh start >> $D/llm.log 2>&1" ) | crontab -
+    # start on boot: user systemd service (lingering lets it run without anyone logged in;
+    # the board has no cron daemon, so @reboot crontab lines never run)
+    loginctl enable-linger "$USER" || true
+    mkdir -p "$HOME/.config/systemd/user"
+    cat > "$HOME/.config/systemd/user/snowq-llm.service" <<UNIT
+[Unit]
+Description=Snow-Q LLM (llama-server)
+After=network.target
+
+[Service]
+ExecStart=$D/llm.sh run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+UNIT
+    systemctl --user daemon-reload
+    systemctl --user enable snowq-llm.service
     ls -la models
     ;;
   start)
@@ -65,6 +82,16 @@ case "$1" in
     m=$(cat current 2>/dev/null || echo qwen2.5-0.5b)
     "$0" stop >/dev/null 2>&1 || true
     t0=$(date +%s%N)
+    if systemctl --user is-enabled snowq-llm.service >/dev/null 2>&1; then
+      systemctl --user restart snowq-llm.service
+      for i in $(seq 1 120); do
+        if curl -fs "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+          echo "llama-server up with $m (systemd), load time $(( ($(date +%s%N) - t0) / 1000000 )) ms"
+          ps -o rss= -C llama-server | awk '{printf "RSS %.0f MB\n", $1/1024}'; exit 0; fi
+        sleep 0.5
+      done
+      echo "llama-server didn't come up"; journalctl --user -u snowq-llm -n 20 --no-pager; exit 1
+    fi
     # 0.0.0.0: the app's container reaches the board through its gateway, and the laptop
     # benchmark reaches it over Wi-Fi. -np 1: one request at a time; -c 2048: prompt+plan fit.
     nohup bin/llama-server -m "models/$m.gguf" --host 0.0.0.0 --port $PORT -c 2048 -np 1 -t 4 \
@@ -80,7 +107,12 @@ case "$1" in
     done
     echo "llama-server didn't come up; last log lines:"; tail -20 llm.log; exit 1
     ;;
+  run)        # foreground, for systemd
+    m=$(cat current 2>/dev/null || echo qwen2.5-0.5b)
+    exec bin/llama-server -m "models/$m.gguf" --host 0.0.0.0 --port $PORT -c 2048 -np 1 -t 4 --alias "$m"
+    ;;
   stop)
+    systemctl --user stop snowq-llm.service 2>/dev/null || true
     [ -f llm.pid ] && kill "$(cat llm.pid)" 2>/dev/null; rm -f llm.pid; pkill -f 'bin/llama-server' || true
     ;;
   status)

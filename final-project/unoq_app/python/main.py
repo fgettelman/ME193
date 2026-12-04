@@ -59,7 +59,11 @@ def llm_keeper():
                 t = time.monotonic()
                 # Fills the system-prompt cache; result ignored. Cold, the ~1000-token system
                 # prompt takes over a minute at ~13 tok/s on the A53s, so wait long enough.
-                llm.plan("wave once", timeout=300)
+                world.pause.set()                 # detector off while the LLM warms up
+                try:
+                    llm.plan("wave once", timeout=300)
+                finally:
+                    world.pause.clear()
                 print(f"LLM {llm.model} at {u}, warm-up {time.monotonic() - t:.1f} s")
                 warmed = u
             except Exception as e:

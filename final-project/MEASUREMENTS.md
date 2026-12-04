@@ -18,13 +18,14 @@ physical LED and servo checks are still to do.
 |---|---|---|---|---|---|
 | fast | laptop simulation (fake board, real broker) | 4 | 697 | 787 | 2026-12-02; ~505 ms is the sign "Hi" display before replying, rest is broker round trip |
 | fast | board | 1 | 1892 | — | first run; exec 1520 ms = 1.5 s showing "Hi" before replying |
-| fast | board | 20 | — | — | |
-| LLM (`llm:` prefix) | board | 10 | — | — | |
+| fast | board | 20 | 1736 | 2197 | 2026-12-04, min 1702 max 2350; includes the 1.5 s "Hi" display before replying |
+| LLM (`llm:` prefix), camera NN running at the same time | board | 10 | 27347 | 28024 | generation fell to 1.5 tok/s: CNN and llama.cpp fight for the 4 cores |
+| LLM (`llm:` prefix), detector paused while the LLM thinks | board | 5 | 6625 | 8302 | 8.3 tok/s again; the fix that shipped |
 
 LLM path breakdown (board, median, from the debug topic):
 | MQTT in → queue | prompt eval | generation | validate | execute | total |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| 0 ms | 284 ms (cache warm, 1 new token) | 4602 ms (39 tok, 8.3 tok/s) | <1 ms | 1522 ms (sign shows "Hi") | 6625 ms (broker round trip is the rest) |
 
 ## Stage 2: model comparison (no grammar), `tools/bench_llm.py --grammar off`, 42 commands
 | model | load s | RSS MB | prompt tok/s | gen tok/s | temp °C | parse % | valid % | correct % | median s | p95 s |
@@ -51,8 +52,8 @@ deg) were blocked by the validator before anything moved. Cold start (empty prom
 | | value |
 |---|---|
 | detector ms/frame (`python3 vision.py` on board, SSD-MobileNet-v1 ONNX, 2 threads) | 364 (max 2.8 fps), 2026-12-04 |
-| fps alone / while LLM generates | — / — |
-| RAM total (app + llama-server) | — |
+| fps alone / while LLM generates | 1.7-2.2 / 0 (paused on purpose: with both running, LLM generation dropped 8.8 -> 1.5 tok/s) |
+| RAM total (app + llama-server) | board used ~0.9 GB of 3.6 GB; llama-server RSS 578-630 MB |
 | trigger distance (NEAR_AREA = 0.12) | — |
 | false triggers per hour, nobody present | — |
 | detection rate (10 walk-ups) | — |
