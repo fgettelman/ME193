@@ -37,6 +37,12 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, S.MODEL_DIR, "ssd_mobilenet_v1_12.onnx")
 SNAP_DIR = os.path.join(HERE, "snapshots")
+# Live view for the laptop (tools/camera_view.py). Frames are written here ONLY while the
+# viewer keeps touching LIVE_FLAG (it does, over SSH, every ~0.3 s); 10 s without a touch = stop.
+# They are read only over SSH by the owner's key: never MQTT, never the internet.
+LIVE_DIR = os.path.join(HERE, "live")
+LIVE_FLAG = os.path.join(LIVE_DIR, "viewer_on")
+LIVE_JPG = os.path.join(LIVE_DIR, "frame.jpg")
 PERSON = 1                        # COCO class id for "person" in this model
 
 
@@ -82,7 +88,7 @@ class Vision:
                     self.outs[key] = o.name
 
     def detect(self, frame):
-        """-> list of (conf, area_fraction) for people. frame: BGR uint8."""
+        """-> list of (conf, area_fraction, (x0, y0, x1, y1) normalized) for people. frame: BGR uint8."""
         rgb = cv2.cvtColor(cv2.resize(frame, (300, 300)), cv2.COLOR_BGR2RGB)
         res = self.net.run([self.outs[k] for k in ("boxes", "classes", "scores", "num")],
                            {self.inp: rgb[np.newaxis].astype(np.uint8)})
@@ -91,8 +97,37 @@ class Vision:
         for i in range(int(num[0])):
             if int(classes[0][i]) == PERSON and scores[0][i] >= S.PERSON_CONF:
                 y0, x0, y1, x1 = [min(max(float(v), 0.0), 1.0) for v in boxes[0][i]]
-                people.append((float(scores[0][i]), (x1 - x0) * (y1 - y0)))
+                people.append((float(scores[0][i]), (x1 - x0) * (y1 - y0), (x0, y0, x1, y1)))
         return people
+
+    def viewer_on(self):
+        try:
+            return time.time() - os.path.getmtime(LIVE_FLAG) < 10
+        except OSError:
+            return False
+
+    def write_live(self, frame, people, label):
+        """Annotated frame for the laptop viewer: person boxes, near/far, fps."""
+        img = frame.copy()
+        h, wd = img.shape[:2]
+        w = self.world
+        for conf, area, (x0, y0, x1, y1) in people:
+            near = area >= S.NEAR_AREA
+            col = (0, 200, 0) if near else (0, 200, 255)
+            cv2.rectangle(img, (int(x0 * wd), int(y0 * h)), (int(x1 * wd), int(y1 * h)), col, 2)
+            cv2.putText(img, f"person {conf:.2f} area {area:.2f}", (int(x0 * wd) + 3, max(12, int(y0 * h) - 4)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.4, col, 1)
+        top = f"{label} | {w.fps:.1f} fps | {w.infer_ms:.0f} ms | near={'YES' if w.near else 'no'} | visitors {w.visitors}"
+        cv2.rectangle(img, (0, 0), (wd, 16), (0, 0, 0), -1)
+        cv2.putText(img, top, (3, 12), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1)
+        cv2.putText(img, time.strftime("%H:%M:%S"), (wd - 62, h - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1)
+        os.makedirs(LIVE_DIR, exist_ok=True)
+        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 70])
+        if ok:
+            tmp = LIVE_JPG + ".tmp"
+            with open(tmp, "wb") as f:
+                f.write(buf.tobytes())
+            os.replace(tmp, LIVE_JPG)          # atomic: the viewer never reads half a frame
 
     def snapshot(self, timeout=3.0):
         self.snap_done.clear()
@@ -122,7 +157,14 @@ class Vision:
         n, t_rate = 0, time.monotonic()
         while True:
             if w.pause.is_set():                         # LLM is thinking: give it the CPU
-                time.sleep(0.1)
+                if self.cap is not None and self.viewer_on():
+                    self.cap.grab()
+                    ok, frame = self.cap.read()
+                    if ok and frame is not None:
+                        self.write_live(frame, [], "DETECTOR PAUSED (LLM thinking)")
+                    time.sleep(0.4)
+                else:
+                    time.sleep(0.1)
                 continue
             if self.cap is None:
                 self.cap = self.open_camera()
@@ -151,8 +193,8 @@ class Vision:
             ti = time.monotonic()
             people = self.detect(frame)
             infer_ms = (time.monotonic() - ti) * 1000
-            area = max((a for _, a in people), default=0.0)
-            conf = max((c for c, _ in people), default=0.0)
+            area = max((p[1] for p in people), default=0.0)
+            conf = max((p[0] for p in people), default=0.0)
             now = time.monotonic()
             with w.lock:
                 w.cam, w.people, w.area, w.conf = "ok", len(people), area, conf
@@ -167,6 +209,8 @@ class Vision:
                 elif w.near and now - w.last_seen > S.LEAVE_S:
                     w.near = False
                     w.events.put("left")
+            if self.viewer_on():
+                self.write_live(frame, people, "LIVE person detector")
             n += 1
             if now - t_rate >= 5:
                 w.fps = n / (now - t_rate)

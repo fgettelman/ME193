@@ -5,3 +5,4 @@ __pycache__/
 unoq_app/python/models/
 unoq_app/python/snapshots/
 .DS_Store
+unoq_app/python/live/

@@ -73,6 +73,7 @@ python3 deploy.py --logs                     # watch it
 python3 tools/send_cmd.py /status
 python3 tools/send_cmd.py 'Type "Hi" on the LED matrix and then send back on MQTT on topic fiona message "I am done"'
 python3 tools/send_cmd.py --listen           # see everything it says
+python3 tools/camera_view.py                 # live camera + person boxes (over SSH; q closes)
 ```
 
 If `models/` is empty (it's git-ignored): `curl -L -o models/deploy.prototxt https://raw.githubusercontent.com/chuanqi305/MobileNet-SSD/master/deploy.prototxt`

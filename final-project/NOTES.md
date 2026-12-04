@@ -76,7 +76,11 @@ A real CNN detector with a person class, 23 MB. It needs only OpenCV, which is a
 ultralytics in the container), HOG (not a neural net), App Lab detection brick (unverified here). 3 fps on
 2 OpenCV threads leaves 2+ cores for the LLM. "Near" = biggest person box ≥ 12 % of the frame (calibrate in
 Stage 5) for 3 frames in a row. "Left" = no person at all for 20 s, so someone standing still doesn't count
-as a new visitor. Frames never leave the board; `camera_snapshot` saves locally, keeps 5.
+as a new visitor. Frames never go over MQTT or the internet; `camera_snapshot` saves locally, keeps 5. For setup and
+the demo, `tools/camera_view.py` shows the live camera with the detector's boxes on the owner's laptop.
+Frames go over SSH (encrypted, only the owner's key) and are only written while the viewer keeps a flag
+file fresh. They stop 10 s after the window closes. *Rejected:* an HTTP stream (anyone on Tufts_Robot
+could watch) and MQTT (public broker).
 
 ## IMU: MPU-6050 in the hat, filtered on the MCU
 200 Hz, ±8 g, ±1000°/s, DLPF 184 Hz (keeps the short tap spike). At boot it holds still 2 s for the gyro

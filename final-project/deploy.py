@@ -27,7 +27,7 @@ APP_ID = "user:snow-q"
 REMOTE_DIR = "~/ArduinoApps/snow-q"
 CONTAINER = "snow-q-main-1"
 OTHER_APPS = ["user:step-counter", "user:gait-identifier", "user:campus-nav", "user:vault-lock"]
-SKIP = ("__pycache__", "snapshots", "models")       # models go up once with --models
+SKIP = ("__pycache__", "snapshots", "models", "live")   # models go up once with --models
 
 
 def app_tarball():
