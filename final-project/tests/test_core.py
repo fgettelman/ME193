@@ -215,6 +215,34 @@ class Execution(unittest.TestCase):
         self.assertTrue(replies(sent)[-1].startswith("ALERT"))
         self.assertEqual(snow.state, core.SAFE_STOP)
 
+    def test_person_near_waves(self):
+        snow, sent = make()
+        snow.world.near = True
+        snow.world.events.put("arrived")
+        snow.tick()
+        self.assertIn(("arm_wave", S.GREET_WAVES), snow.hw.bridge.calls)
+        self.assertEqual(snow.state, core.REACTING)
+
+    def test_person_arrives_while_busy_waves_after(self):
+        snow, sent = make()
+        snow.world.near = True
+        snow.state = core.BUSY
+        snow.world.events.put("arrived")
+        snow.tick()
+        self.assertNotIn(("arm_wave", S.GREET_WAVES), snow.hw.bridge.calls)   # never during a command
+        snow.state = core.IDLE
+        snow.tick()
+        self.assertIn(("arm_wave", S.GREET_WAVES), snow.hw.bridge.calls)
+
+    def test_no_wave_when_knocked_over(self):
+        snow, sent = make()
+        snow.world.near = True
+        snow.hw.bridge.state.update(safe=1, tilt=70)
+        snow.world.events.put("arrived")
+        snow.tick()
+        snow.tick()
+        self.assertNotIn(("arm_wave", S.GREET_WAVES), snow.hw.bridge.calls)
+
     def test_all_skills_run(self):
         snow, sent = make()
         snow.world.cam = "ok"

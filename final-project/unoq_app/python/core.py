@@ -65,6 +65,7 @@ class Snow:
         self.react_until = 0.0
         self.debug = ""                    # "" | imu | vision
         self.taps_total = 0
+        self.greet_pending = 0.0          # arrival seen while busy: greet when free
         self.skills = {name: getattr(self, "sk_" + name) for name in P.SKILLS}
         self.exe = P.Executor(self.skills, self)
 
@@ -405,6 +406,17 @@ class Snow:
     def sk_mqtt_reply(self, ctx, a):
         self.publish(a["topic"], a["msg"])
 
+    # ------------------------------------------------------------ behaviors
+    def greet(self, now):
+        """Camera NN saw a person come close: scarf fades on, sign says HI!, arm waves."""
+        print(f"visitor #{self.world.visitors}: person near (area {self.world.area:.2f}) -> wave")
+        self.try_call(self.hw.scarf, "fade_in", S.WARM_COLORS, "med", 0)
+        self.try_call(self.hw.sign_text, "HI!", "med")
+        wave_s = self.try_call(self.hw.arm_wave, S.GREET_WAVES) or 0
+        self.sign_until, self.sign_idle = now + 8, False
+        self.set_state(REACTING, "saying hi to a visitor")
+        self.react_until = now + max(4.0, wave_s)
+
     # ------------------------------------------------------------ tick (10 Hz)
     def tick(self):
         try:
@@ -456,17 +468,18 @@ class Snow:
         # visitors (events from the vision thread)
         while not self.world.events.empty():
             ev = self.world.events.get_nowait()
-            if busy or safe:
-                continue                         # count still happened; just don't move
             if ev == "arrived":
-                self.try_call(self.hw.scarf, "fade_in", S.WARM_COLORS, "med", 0)
-                self.try_call(self.hw.sign_text, "HI!", "med")
-                self.try_call(self.hw.arm_wave, 1)
-                self.sign_until, self.sign_idle = now + 8, False
-                self.set_state(REACTING, "saying hi to a visitor")
-                self.react_until = now + 4
+                self.greet_pending = now         # greeted below, now or once we're free
             elif ev == "left":
-                self.try_call(self.hw.scarf, "glow", ["all"], "slow", 0)
+                self.greet_pending = 0.0
+                if not busy and not safe:
+                    self.try_call(self.hw.scarf, "glow", ["all"], "slow", 0)
+        if self.greet_pending:
+            if now - self.greet_pending > S.GREET_LATE_S or not self.world.near:
+                self.greet_pending = 0.0         # too late / they already walked off
+            elif not busy and not safe and self.state != REACTING:
+                self.greet_pending = 0.0
+                self.greet(now)
 
         if self.state == REACTING and now > self.react_until:
             self.set_state(IDLE, "")
