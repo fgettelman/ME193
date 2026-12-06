@@ -75,7 +75,7 @@ A real CNN detector with a person class, 23 MB. It needs only OpenCV, which is a
 (vault-lock used cv2 there), at 300×300 input and 3 fps. *Rejected:* YOLO-nano (needs onnxruntime or
 ultralytics in the container), HOG (not a neural net), App Lab detection brick (unverified here). 3 fps on
 2 OpenCV threads leaves 2+ cores for the LLM. "Near" = biggest person box ≥ 12 % of the frame (calibrate in
-Stage 5) for 3 frames in a row. "Left" = no person at all for 20 s, so someone standing still doesn't count
+Stage 5) for 3 frames in a row. "Left" = no person at all for 5 s (`LEAVE_S`; first 20 s, shortened so the wave can be re-triggered quickly in a demo), so someone standing still doesn't count
 as a new visitor. Frames never go over MQTT or the internet; `camera_snapshot` saves locally, keeps 5. For setup and
 the demo, `tools/camera_view.py` shows the live camera with the detector's boxes on the owner's laptop.
 Frames go over SSH (encrypted, only the owner's key) and are only written while the viewer keeps a flag

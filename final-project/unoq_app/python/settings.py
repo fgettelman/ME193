@@ -43,7 +43,7 @@ ARM_MIN, ARM_MAX = 0, 120
 POLL_HZ = 10                      # MCU poll = heartbeat for the sketch's watchdog
 NEAR_AREA = 0.12                  # person bbox / frame area that counts as "close" (calibrate!)
 NEAR_FRAMES = 3                   # consecutive frames before reacting
-LEAVE_S = 20                      # no person for this long = left
+LEAVE_S = 5                       # no person for this long = left (5 s: quick re-greet for demos; was 20)
 GREET_WAVES = 2                   # arm waves when a person comes close
 GREET_LATE_S = 15                 # arrival while busy: still greet if they're near when we're free
 PERSON_CONF = 0.5
