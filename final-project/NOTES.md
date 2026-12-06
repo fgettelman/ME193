@@ -96,7 +96,7 @@ test separates sharp taps from handling or carrying, which are longer. Threshold
 ## Scarf: 8 plain LEDs on pins, software PWM
 The student chose plain LEDs: guaranteed to work from 3.3 V pins, no 5 V level shifting, no unverified
 WS2812 driver. Each LED has a fixed color (red, green, white, blue ×2), so "blink red and green" lights
-those LEDs. 16-level software PWM at 250 Hz in `loop()` gives fades and glow. **Twinkle:** each LED has
+those LEDs. 16-level software PWM gives fades and glow. It first ran in `loop()` at 250 Hz, but IMU reads, Bridge RPCs and the servo interrupt held the loop up, which stretched on/off phases into visible flicker. It now runs from a Zephyr `k_timer` interrupt every 200 µs (312 Hz), independent of `loop()`. *Rejected:* hardware PWM (only some pins support it, unverified on the UNO Q). **Twinkle:** each LED has
 its own random timer (50–900 ms depending on speed), so they never blink together. A tap twinkle is a
 timed overlay; the sketch restores the previous scarf state by itself.
 

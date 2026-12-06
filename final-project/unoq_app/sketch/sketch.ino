@@ -258,13 +258,28 @@ void update_scarf(unsigned long now, float dt) {
 
 volatile unsigned long diag_until = 0;   // wiring check: all scarf pins fully HIGH, no PWM
 
-void scarf_pwm() {                    // called as often as possible; 4 ms period (250 Hz)
-  int slot = (micros() / 250) % PWM_LEVELS;
+// Software PWM from a Zephyr timer interrupt, not from loop(): loop() gets held up by IMU
+// I2C reads, Bridge RPCs and the servo library's 4 us interrupt, and every hold-up stretched
+// an on/off phase = visible flicker. The timer fires every 200 us (2 ticks of the 10 kHz
+// kernel clock) regardless of loop(), so the duty cycle stays steady.
+// 16 slots x 200 us = 3.2 ms period (~312 Hz, well above visible flicker).
+const int PWM_SLOT_US = 200;
+struct k_timer scarf_timer;
+volatile uint8_t pwm_slot = 0;
+
+void scarf_pwm_isr(struct k_timer *) {
+  uint8_t slot = pwm_slot;
+  pwm_slot = (slot + 1) % PWM_LEVELS;
   bool diag = diag_until && (long)(millis() - diag_until) < 0;
   for (int i = 0; i < SCARF_N; i++) {
     bool on = diag || level_target[i] > slot;
     if (on != pin_on[i]) { digitalWrite(SCARF_PINS[i], on ? HIGH : LOW); pin_on[i] = on; }
   }
+}
+
+void scarf_pwm_start() {
+  k_timer_init(&scarf_timer, scarf_pwm_isr, NULL);
+  k_timer_start(&scarf_timer, K_USEC(PWM_SLOT_US), K_USEC(PWM_SLOT_US));
 }
 
 // ================================================================ arm (servo)
@@ -568,14 +583,13 @@ void setup() {
   show_icon(0);
   have_mpu = find_mpu();
   if (have_mpu) mpu_setup();
+  scarf_pwm_start();                  // LED dimming runs from a timer from here on
 }
 
 void loop() {
   unsigned long now = millis();
   static unsigned long last_ctl = 0;
   static unsigned long last_find = 0;
-
-  scarf_pwm();
 
   // e-stop button (debounced)
   static bool btn_prev = false;
@@ -598,8 +612,6 @@ void loop() {
     have_mpu = find_mpu();
     if (have_mpu) { mpu_setup(); cal_request = true; }
   }
-
-  scarf_pwm();
 
   if (now - last_ctl >= 20) {          // 50 Hz: arm, scarf animation, sign
     float dt = (now - last_ctl) / 1000.0f;
