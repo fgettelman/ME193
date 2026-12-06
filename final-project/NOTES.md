@@ -43,11 +43,14 @@ restarts. The app finds it at 127.0.0.1 / the container gateway on port 8085. It
 container and the laptop benchmark can reach it. That means anyone on Tufts_Robot could query it; it
 can't control hardware, so this is accepted and noted.
 
-## Model choice (to be confirmed by the Stage 2 table)
+## Model choice: Qwen2.5-0.5B, confirmed by the Stage 2 table
 Candidates: Qwen2.5-0.5B-Instruct, Llama-3.2-1B-Instruct, Qwen2.5-1.5B-Instruct, all Q4_K_M GGUF
 (0.49 / 0.81 / 1.12 GB files). Default: **Qwen2.5-0.5B**. It is the fastest on 4×A53 cores and smallest in
 RAM, leaving room for the camera net. Its weakness, malformed or invented JSON, is what the grammar fixes.
 Switch to 1.5B only if the grammar run's correct-plan rate is much lower and its latency is acceptable.
+**Measured (MEASUREMENTS.md):** with the grammar, 0.5B: 45 % correct, 4.5 s median, no timeouts. 1.5B: 64 %
+correct but 11.6 s median, 6/42 over 15 s, 2 timeouts (one was R4). Llama-3.2-1B: 33 %, 10.9 s. Most of
+1.5B's extra correct answers are differences the executor already covers, so 0.5B stays.
 **Quantization:** Q4_K_M is the usual quality/size sweet spot. Q8 would double RAM and halve speed;
 Q2/Q3 lose too much accuracy at this size.
 

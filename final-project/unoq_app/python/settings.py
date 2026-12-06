@@ -33,8 +33,8 @@ STEP_TIMEOUT_S = 30
 PLAN_TIMEOUT_S = 90
 
 # --- Scarf: 8 plain LEDs, one per pin (order = sketch's SCARF_PINS) ------------
-SCARF_COLORS = ["red", "green", "white", "blue", "red", "green", "white", "blue"]
-WARM_COLORS = ["red", "white"]    # what a visitor sees
+SCARF_COLORS = ["blue", "white", "green", "green", "white", "none", "none", "none"]   # D2 D3 D4 D5 D6 D7 D8 D10
+WARM_COLORS = ["all"]             # what a visitor sees (no red LEDs, so all of them)
 
 # --- Arm (servo on D9; the sketch clamps independently) -----------------------
 ARM_MIN, ARM_MAX = 0, 120

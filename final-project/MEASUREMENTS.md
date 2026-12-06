@@ -31,8 +31,26 @@ LLM path breakdown (board, median, from the debug topic):
 | model | load s | RSS MB | prompt tok/s | gen tok/s | temp °C | parse % | valid % | correct % | median s | p95 s |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Qwen2.5-0.5B Q4_K_M | 3.8 | 630 | 12 | 8.8 | 41→57 | 88 | 67 | 36 | 4.1 | 6.2 |
-| Llama-3.2-1B Q4_K_M | — | — | — | — | — | — | — | — | — | — |
-| Qwen2.5-1.5B Q4_K_M | — | — | — | — | — | — | — | — | — | — |
+| Llama-3.2-1B Q4_K_M | 6.6 | 991 | 4 | 3.0 | 49→59 | 31 | 21 | 17 | 15.9 | 25.6 |
+| Qwen2.5-1.5B Q4_K_M | 8.4 | 1267 | 4 | 3.0 | 54→62 | 90 | 86 | 62 | 11.4 | 18.1 |
+
+2026-12-06, Snow-Q app stopped during the runs (camera NN off), same conditions as the 0.5B run. Prompt
+tok/s is for the few new tokens per command (the system prompt is cached), so it is low for every model.
+
+### All three models with the grammar (`--grammar on`)
+| model | parse % | valid % | correct % | median s | p95 s | > 15 s | timeouts (30 s) | RSS MB |
+|---|---|---|---|---|---|---|---|---|
+| **Qwen2.5-0.5B (chosen)** | 100 | 95 | 45 | 4.5 | 6.6 | 0 | 0 | 630 |
+| Llama-3.2-1B | 98 | 95 | 33 | 10.9 | 25.2 | — | 1 | 1011 |
+| Qwen2.5-1.5B | 95 | 93 | 64 | 11.6 | 19.9 | 6 | 2 (incl. the R4 command) | 1289 |
+
+**Choice: keep Qwen2.5-0.5B.** Qwen 1.5B is correct on 12 commands where 0.5B is not, but 8 of those
+are harmless at run time (0.5B adds or drops an extra reply/wait, which the executor's fallbacks cover).
+The 4 real wins: tree icon (0.5B moved the arm), "light up blue" solid vs twinkle, "twinkle" all
+colors vs blue, and the garage-door refusal. Against that, 1.5B is 2.6× slower (11.6 s median), 6/42
+commands take over 15 s, 2 hit the 30 s timeout (one of them the instructor's R4 example), and it
+uses 2× the RAM. Llama-3.2-1B is worse than 0.5B on both accuracy and speed. A demo that answers in about
+5 s and never times out beats one that is somewhat more accurate but often takes 15–20 s.
 
 ## Stage 3: grammar before/after (chosen model)
 | | parse % | valid % | correct % | median s | gen tokens |

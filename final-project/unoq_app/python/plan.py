@@ -19,7 +19,7 @@ import time
 
 import settings as S
 
-COLORS = sorted(set(S.SCARF_COLORS)) + ["all"]
+COLORS = sorted(set(S.SCARF_COLORS) - {"none"}) + ["all"]   # "none" = unused pin
 SPEEDS = ["slow", "med", "fast"]
 ICONS = ["snowflake", "heart", "smile", "tree", "check", "question"]
 FIELDS = ["yaw", "pitch", "roll", "tilt", "accel"]

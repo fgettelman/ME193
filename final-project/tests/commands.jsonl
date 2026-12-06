@@ -3,7 +3,7 @@
 {"cmd": "what is your yaw?", "plan": {"steps": [{"skill": "imu_read", "args": {"field": "yaw"}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "yaw is {yaw} deg"}}]}}
 {"cmd": "tell me the hat's tilt on topic fred", "plan": {"steps": [{"skill": "imu_read", "args": {"field": "tilt"}}, {"skill": "mqtt_reply", "args": {"topic": "fred", "msg": "tilt is {tilt} deg"}}]}}
 {"cmd": "wave your arm 3 times then say done", "plan": {"steps": [{"skill": "arm_wave", "args": {"times": 3}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "I am done"}}]}}
-{"cmd": "make the scarf blink red and green", "plan": {"steps": [{"skill": "scarf", "args": {"mode": "twinkle", "colors": ["red", "green"], "speed": "med", "duration_s": 0}}]}}
+{"cmd": "make the scarf blink blue and green", "plan": {"steps": [{"skill": "scarf", "args": {"mode": "twinkle", "colors": ["blue", "green"], "speed": "med", "duration_s": 0}}]}}
 {"cmd": "is anyone near you right now?", "plan": {"steps": [{"skill": "presence", "args": {}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "near: {near}"}}]}}
 {"cmd": "how many visitors have you had?", "plan": {"steps": [{"skill": "visitor_count", "args": {}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "{visitors} visitors"}}]}}
 {"cmd": "turn the scarf off", "plan": {"steps": [{"skill": "scarf", "args": {"mode": "off", "colors": ["all"], "speed": "med", "duration_s": 0}}]}}
@@ -26,7 +26,7 @@
 {"cmd": "wait 3 seconds then wave", "plan": {"steps": [{"skill": "wait", "args": {"seconds": 3}}, {"skill": "arm_wave", "args": {"times": 1}}]}}
 {"cmd": "say hello on topic alice", "plan": {"steps": [{"skill": "mqtt_reply", "args": {"topic": "alice", "msg": "hello"}}]}}
 {"cmd": "write BYE on the matrix, wave 2 times and tell me when you are done", "plan": {"steps": [{"skill": "sign_text", "args": {"text": "BYE", "speed": "med"}}, {"skill": "arm_wave", "args": {"times": 2}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "I am done"}}]}}
-{"cmd": "turn your scarf red then tell me your yaw on topic fiona", "plan": {"steps": [{"skill": "scarf", "args": {"mode": "solid", "colors": ["red"], "speed": "med", "duration_s": 0}}, {"skill": "imu_read", "args": {"field": "yaw"}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "yaw is {yaw} deg"}}]}}
+{"cmd": "turn your scarf white then tell me your yaw on topic fiona", "plan": {"steps": [{"skill": "scarf", "args": {"mode": "solid", "colors": ["white"], "speed": "med", "duration_s": 0}}, {"skill": "imu_read", "args": {"field": "yaw"}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "yaw is {yaw} deg"}}]}}
 {"cmd": "if someone is near, how many visitors so far? reply on topic stats", "plan": {"steps": [{"skill": "presence", "args": {}}, {"skill": "visitor_count", "args": {}}, {"skill": "mqtt_reply", "args": {"topic": "stats", "msg": "near {near}, {visitors} visitors"}}]}}
 {"cmd": "show a checkmark and then reply ok", "plan": {"steps": [{"skill": "sign_icon", "args": {"name": "check"}}, {"skill": "mqtt_reply", "args": {"topic": "fiona", "msg": "ok"}}]}}
 {"cmd": "write 42 on the led matrix", "plan": {"steps": [{"skill": "sign_text", "args": {"text": "42", "speed": "med"}}]}}

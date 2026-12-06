@@ -186,6 +186,8 @@ class Snow:
                     self.publish(S.REPLY_TOPIC, "test sign: scrolled HELLO SNOW-Q, then 6 icons. Did you see them?")
                 elif part == "scarf":
                     for i in range(len(S.SCARF_COLORS)):           # one LED at a time, in pin order
+                        if S.SCARF_COLORS[i] == "none":
+                            continue                                # unused pin
                         self.hw.call("scarf", 1 | (1 << 4) | ((1 << i) << 8))
                         self.sleep(0.5)
                     self.hw.scarf("twinkle", ["all"], "fast", 0)
@@ -193,7 +195,7 @@ class Snow:
                     self.hw.scarf("fade_in", ["all"], "med", 0)
                     self.sleep(2)
                     self.hw.scarf("off")
-                    self.publish(S.REPLY_TOPIC, "test scarf: LEDs 1-8 one by one (" + ",".join(S.SCARF_COLORS)
+                    self.publish(S.REPLY_TOPIC, "test scarf: LEDs one by one (" + ",".join(f"D{p}={c}" for p, c in zip([2, 3, 4, 5, 6, 7, 8, 10], S.SCARF_COLORS) if c != "none")
                                  + "), random twinkle, fade in, off")
                 elif part == "arm":
                     out = []

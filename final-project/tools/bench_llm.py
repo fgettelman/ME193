@@ -96,7 +96,7 @@ def main():
         items = [json.loads(line) for line in f if line.strip()][:a.limit]
     before = board_stats(a.ssh)
     rows = []
-    llm.plan("wave once", use_grammar=a.grammar == "on")          # warm the prompt cache
+    llm.plan("wave once", use_grammar=a.grammar == "on", timeout=300)   # warm the prompt cache (cold = slow on 1.5B)
     for it in items:
         row = {"cmd": it["cmd"], "parse": False, "valid": False, "correct": False}
         try:

@@ -21,14 +21,12 @@ laptop / instructor                     UNO Q  (Linux: Python app in App Lab con
 | Part | Board pin | Notes |
 |---|---|---|
 | Servo arm (vault-lock servo) | **D9** signal, **5V**, **GND** | 470–1000 µF capacitor across servo 5V/GND, close to the servo |
-| Scarf LED 1 red | **D2** → 220 Ω → LED → GND | long leg (anode) to the resistor |
-| Scarf LED 2 green | **D3** → 100 Ω → LED → GND | |
-| Scarf LED 3 white | **D4** → 47 Ω → LED → GND | white/blue need ~3 V, so a small resistor |
-| Scarf LED 4 blue | **D5** → 47 Ω → LED → GND | |
-| Scarf LED 5 red | **D6** → 220 Ω → LED → GND | |
-| Scarf LED 6 green | **D7** → 100 Ω → LED → GND | |
-| Scarf LED 7 white | **D8** → 47 Ω → LED → GND | |
-| Scarf LED 8 blue | **D10** → 47 Ω → LED → GND | |
+| Scarf LED 1 blue | **D2** → 47 Ω → LED → GND | long leg (anode) to the resistor. Pins are 3.3 V and blue/white/green need ~3 V, so 47 Ω (220 Ω+ = too dim) |
+| Scarf LED 2 white | **D3** → 47 Ω → LED → GND | |
+| Scarf LED 3 green | **D4** → 47 Ω → LED → GND | (100 Ω if it is an older yellow-green LED) |
+| Scarf LED 4 green | **D5** → 47 Ω → LED → GND | |
+| Scarf LED 5 white | **D6** → 47 Ω → LED → GND | |
+| (spare) | D7, D8, D10 | free; set a color in `SCARF_COLORS` if you add LEDs here |
 | MPU-6050 in the hat | **Qwiic** cable, *or* VCC→**3.3V**, GND→**GND**, SDA→**SDA (D20)**, SCL→**SCL (D21)** | the sketch finds it on either (same as campus-nav) |
 | E-stop pushbutton | **D12** ↔ **GND** | internal pull-up; press = safe state |
 | USB webcam | USB-C port through a **USB-C hub with power pass-through** | the board's USB-C is also its power input |
@@ -38,14 +36,11 @@ laptop / instructor                     UNO Q  (Linux: Python app in App Lab con
            ┌──────────────────┐
   servo ───┤ D9   5V  GND     │── 470µF across 5V/GND
            │                  │
- LED1 red ─┤ D2 ─220Ω─►|─┐    │      ►| = LED, flat side/short leg to GND
- LED2 grn ─┤ D3 ─100Ω─►|─┤    │
- LED3 wht ─┤ D4 ─ 47Ω─►|─┤    │
- LED4 blu ─┤ D5 ─ 47Ω─►|─┤    │
- LED5 red ─┤ D6 ─220Ω─►|─┤    │
- LED6 grn ─┤ D7 ─100Ω─►|─┤    │
- LED7 wht ─┤ D8 ─ 47Ω─►|─┤    │
- LED8 blu ─┤ D10─ 47Ω─►|─┴─ GND
+ LED1 blu ─┤ D2 ─ 47Ω─►|─┐    │      ►| = LED, flat side/short leg to GND
+ LED2 wht ─┤ D3 ─ 47Ω─►|─┤    │
+ LED3 grn ─┤ D4 ─ 47Ω─►|─┤    │
+ LED4 grn ─┤ D5 ─ 47Ω─►|─┤    │
+ LED5 wht ─┤ D6 ─ 47Ω─►|─┴─ GND
            │                  │
   button ──┤ D12 ──[ ]── GND  │
   hat IMU ─┤ Qwiic (or 3.3V/GND/SDA/SCL)
@@ -76,8 +71,8 @@ python3 tools/send_cmd.py --listen           # see everything it says
 python3 tools/camera_view.py                 # live camera + person boxes (over SSH; q closes)
 ```
 
-If `models/` is empty (it's git-ignored): `curl -L -o models/deploy.prototxt https://raw.githubusercontent.com/chuanqi305/MobileNet-SSD/master/deploy.prototxt`
-and `curl -L -o models/mobilenet_iter_73000.caffemodel https://raw.githubusercontent.com/chuanqi305/MobileNet-SSD/master/mobilenet_iter_73000.caffemodel`.
+If `models/` is empty (it's git-ignored), download the person detector (Person detector: SSD-MobileNet-v1, ONNX model zoo), then upload it with `python3 deploy.py --models`:
+`curl -L -o models/ssd_mobilenet_v1_12.onnx https://github.com/onnx/models/raw/main/validated/vision/object_detection_segmentation/ssd-mobilenetv1/model/ssd_mobilenet_v1_12.onnx`
 
 **MQTT commands** (topic `ME193/q/fiona/cmd`, replies on `fiona`):
 
@@ -106,7 +101,7 @@ and `curl -L -o models/mobilenet_iter_73000.caffemodel https://raw.githubusercon
 
 **Demo script (≈3 min):** `/status` → the instructor's "Type Hi" command → "llm: write Hi … tell me it's done" →
 "what is your yaw?" (turn the snowman 90° first) → walk up (scarf fades on, sign says HI!, arm waves) → tap the hat
-(random twinkle) → "how many visitors have you had?" → `/status` *while* sending "make the scarf blink red and green and
+(random twinkle) → "how many visitors have you had?" → `/status` *while* sending "make the scarf blink blue and green and
 wave 3 times" → tip it over (alert on `fiona`) → stand it up → `/stop`.
 
 ## Files
