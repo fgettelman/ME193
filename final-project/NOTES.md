@@ -117,3 +117,12 @@ over MQTT. We never subscribe to our own status topic (no loops).
 - `/status` and `status` both work, on the cmd topic; reply on `fiona`. Heartbeat JSON every 5 s on
   `ME193/q/fiona/status`.
 - WebSockets path `/` on test.mosquitto.org:8080 (verified from the laptop: connected and round-tripped).
+
+## Servo twitch: pulses only while moving
+On the UNO Q the Servo library makes each pulse by toggling D9 from a timer interrupt every 4 µs. Other
+interrupts (IMU I2C at 200 Hz, Bridge serial) delay it, so the pulse width wobbles and the servo
+twitches while holding still. *Chosen:* the sketch sends pulses only while the arm moves and detaches
+500 ms after it arrives. It forces D9 LOW after detaching, since detach can leave the pin HIGH. A light
+arm holds its place unpowered. Safe stops still drive the arm back to rest. *Rejected:* filtering in
+Python (the jitter comes from the MCU) and hardware PWM on D9 (its frequency on this core is not
+confirmed to be 50 Hz).
