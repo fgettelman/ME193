@@ -20,6 +20,7 @@
 #include <Servo.h>
 #include <Wire.h>
 #include <math.h>
+#include <zephyr/kernel.h>   // irq_lock for a safe servo detach
 
 const float D2R = 0.01745329f, R2D = 57.2957795f;
 
@@ -32,6 +33,7 @@ const int BUTTON_PIN = 12;            // e-stop: button between D12 and GND
 const int ARM_MIN = 0, ARM_MAX = 120; // hard clamp, whatever Linux asks
 const int ARM_REST = 10;
 const int WAVE_HI = 110, WAVE_LO = 60;
+const unsigned long ARM_HOLD_MS = 500;   // pulses stop this long after the arm arrives (anti-twitch)
 const float SLEW_DPS = 150.0;         // max arm speed, deg/s
 const int PWM_LEVELS = 16;            // scarf brightness 0..15
 const int BRIGHT_CAP = 10;            // max level (~65% duty): current + heat cap
@@ -254,10 +256,13 @@ void update_scarf(unsigned long now, float dt) {
   }
 }
 
+volatile unsigned long diag_until = 0;   // wiring check: all scarf pins fully HIGH, no PWM
+
 void scarf_pwm() {                    // called as often as possible; 4 ms period (250 Hz)
   int slot = (micros() / 250) % PWM_LEVELS;
+  bool diag = diag_until && (long)(millis() - diag_until) < 0;
   for (int i = 0; i < SCARF_N; i++) {
-    bool on = level_target[i] > slot;
+    bool on = diag || level_target[i] > slot;
     if (on != pin_on[i]) { digitalWrite(SCARF_PINS[i], on ? HIGH : LOW); pin_on[i] = on; }
   }
 }
@@ -300,9 +305,30 @@ void update_arm(float dt) {
   } else {
     arm_now += (arm_target > arm_now) ? step : -step;
   }
+  // Anti-twitch: pulses only while the arm moves, then off ARM_HOLD_MS after it arrives.
+  // The Zephyr Servo lib bit-bangs each pulse from a 4 us timer interrupt, so other
+  // interrupts (IMU I2C, Bridge serial) make the pulse width wobble = twitching at rest.
+  // With no pulses the servo just holds still (a light arm doesn't sag).
   static int written = -1;
-  int w = (int)(arm_now + 0.5);
-  if (w != written) { servo.write(w); written = w; }
+  static bool attached = true;            // setup() attaches
+  static unsigned long still_since = 0;
+  bool moving = fabs(arm_target - arm_now) > 0.01 || wave_left > 0;
+  bool diag = diag_until && (long)(millis() - diag_until) < 0;   // /test hold keeps pulses on
+  if (moving || diag) {
+    if (!attached) { servo.attach(SERVO_PIN); attached = true; written = -1; }
+    still_since = millis();
+  }
+  if (attached) {
+    int w = (int)(arm_now + 0.5);
+    if (w != written) { servo.write(w); written = w; }
+    if (!moving && !diag && millis() - still_since > ARM_HOLD_MS) {
+      unsigned int key = irq_lock();      // the timer ISR walks the servo list: don't free under it
+      servo.detach();
+      irq_unlock(key);
+      digitalWrite(SERVO_PIN, LOW);       // detach can leave the pin HIGH mid-pulse
+      attached = false;
+    }
+  }
 }
 
 // ================================================================ IMU (MPU-6050)
@@ -491,6 +517,22 @@ int cfg_tapms(int ms) { tap_max_ms = constrain(ms, 10, 500); return tap_max_ms; 
 int cfg_tilt(int deg) { tilt_limit = constrain(deg, 20, 80); return tilt_limit; }
 int ping(int x) { return x; }
 
+int diag_on(int ms) { diag_until = millis() + constrain(ms, 0, 30000); return 1; }
+
+// Wiring check: how much of the time is each output pin actually HIGH? (40 ms of samples)
+// LEDs on solid should read ~65% (the brightness cap); the servo pin ~5-12% (1-2.4 ms of every 20 ms).
+String pins() {
+  const int P[3] = {2, 3, SERVO_PIN};
+  String s;
+  for (int k = 0; k < 3; k++) {
+    int hi = 0, n = 0;
+    unsigned long t0 = micros();
+    while (micros() - t0 < 40000UL) { hi += digitalRead(P[k]) == HIGH; n++; delayMicroseconds(20); }
+    s += "D" + String(P[k]) + " high " + String(100.0 * hi / max(n, 1), 0) + "% ";
+  }
+  return s;
+}
+
 // ================================================================ setup / loop
 void setup() {
   for (int i = 0; i < SCARF_N; i++) { pinMode(SCARF_PINS[i], OUTPUT); digitalWrite(SCARF_PINS[i], LOW); }
@@ -503,6 +545,8 @@ void setup() {
 
   Bridge.begin();
   Bridge.provide("ping", ping);
+  Bridge.provide("pins", pins);
+  Bridge.provide("diag_on", diag_on);
   Bridge.provide("poll", poll);
   Bridge.provide("imu_info", imu_info);
   Bridge.provide("imu_cal", imu_cal);

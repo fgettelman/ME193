@@ -203,6 +203,22 @@ class Snow:
                     self.sleep(self.hw.arm_wave(2))
                     self.publish(S.REPLY_TOPIC, "test arm: commanded->clamped (reported): " + ", ".join(out)
                                  + "; then waved twice")
+                elif part == "hold":
+                    # Steady outputs so wiring can be checked by eye or with a meter.
+                    self.hw.scarf("solid", ["all"], "med", 0)
+                    self.hw.call("diag_on", 20000)        # scarf pins fully HIGH (no PWM) for 20 s
+                    got = self.hw.arm_set(90)
+                    self.sleep(2.0)
+                    try:
+                        pins = str(self.hw.call("pins"))
+                    except Exception as e:
+                        pins = f"(pin readback failed: {e})"
+                    self.publish(S.REPLY_TOPIC, f"test hold: ALL LEDs ON and arm at {got} deg for 20 s. "
+                                 f"Pin readback: {pins}(LEDs 100% = pin driven HIGH; servo ~5-12% = pulses going out)")
+                    self.sleep(18)
+                    self.hw.scarf("off")
+                    self.hw.arm_set(10)
+                    self.publish(S.REPLY_TOPIC, "test hold: done (LEDs off, arm back to rest)")
                 elif part == "imu":
                     p = self.hw.poll()
                     self.publish(S.REPLY_TOPIC, f"test imu: {self.hw.imu_info()} | tilt {p.get('tilt')} yaw {p.get('yaw')} "
@@ -212,7 +228,7 @@ class Snow:
                     self.publish(S.REPLY_TOPIC, f"test cam: {w.cam}, {w.fps:.1f} fps, detector {w.infer_ms:.0f} ms/frame, "
                                  f"people {w.people}, biggest box {w.area:.2f} of frame (near >= {S.NEAR_AREA})")
                 else:
-                    self.publish(S.REPLY_TOPIC, "usage: /test sign|scarf|arm|imu|cam|all")
+                    self.publish(S.REPLY_TOPIC, "usage: /test sign|scarf|arm|hold|imu|cam|all")
         except P.Cancelled:
             pass
         except Exception as e:
