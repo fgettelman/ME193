@@ -11,6 +11,7 @@ Nothing here talks to the internet: the URLs are the board itself.
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.request
 
@@ -65,6 +66,7 @@ class LLM:
         self.url = None
         self.grammar = P.grammar()
         self.model = "?"
+        self.warm = threading.Event()   # set by main.llm_keeper once the prompt cache is filled
 
     def _post(self, url, path, body, timeout):
         req = urllib.request.Request(url + path, data=json.dumps(body).encode(),

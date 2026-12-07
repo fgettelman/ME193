@@ -129,3 +129,12 @@ twitches while holding still. *Chosen:* the sketch sends pulses only while the a
 arm holds its place unpowered. Safe stops still drive the arm back to rest. *Rejected:* filtering in
 Python (the jitter comes from the MCU) and hardware PWM on D9 (its frequency on this core is not
 confirmed to be 50 Hz).
+
+## Safety net for dropped sign steps (code, not prompt)
+The 0.5B model often leaves out "write X on the matrix" when it comes second in a command. Prompt fixes
+were measured and rejected (MEASUREMENTS.md): a two-part example was copied too literally (36 % vs 45 %),
+and a rule alone changed nothing. *Chosen:* `plan.ensure_sign_text()` finds "write/type/say/scroll/spell X
+on the matrix/sign/screen/display" in the user's command and inserts the sign step if the plan has none,
+where the user put it. Icons ("put a tree on the matrix") are left to the model. Two-part commands
+reaching the sign: 3/8 -> 7/8. *Also:* commands sent during the ~1 min LLM warm-up after start now wait
+for it (with a "still warming up" reply) instead of timing out.

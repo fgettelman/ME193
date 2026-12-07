@@ -215,6 +215,39 @@ class Execution(unittest.TestCase):
         self.assertTrue(replies(sent)[-1].startswith("ALERT"))
         self.assertEqual(snow.state, core.SAFE_STOP)
 
+    def test_sign_request_detector(self):
+        self.assertEqual(P.sign_request("blink the scarf white for 10 seconds and write Happy Hanukkah on the "
+                                        "LED matrix"), ("Happy Hanukkah", False))
+        self.assertEqual(P.sign_request('type "Hi there" on the matrix then wave'), ("Hi there", True))
+        self.assertIsNone(P.sign_request("put a christmas tree on the matrix"))     # icon: model's job
+        self.assertIsNone(P.sign_request("say happy holidays"))                     # no "on the matrix"
+        self.assertIsNone(P.sign_request("what is your yaw?"))
+
+    def test_dropped_sign_step_is_added(self):
+        cmd = "blink the scarf white for 10 seconds and write Happy Hanukkah on the LED matrix"
+        snow, sent = make('{"steps":[{"skill":"scarf","args":{"mode":"twinkle","colors":["white"],'
+                          '"speed":"fast","duration_s":10}}]}')
+        self.run_text(snow, cmd)
+        names = [n for n, a in snow.hw.bridge.calls]
+        self.assertIn("scarf", names)
+        self.assertEqual([a for n, a in snow.hw.bridge.calls if n == "sign_push"], H.pack_text("Happy Hanukkah"))
+        self.assertLess(names.index("scarf"), names.index("sign_push"))         # in the order asked
+
+    def test_command_waits_for_llm_warmup(self):
+        snow, sent = make('{"steps":[{"skill":"arm_wave","args":{"times":1}}]}')
+        snow.llm.warm = threading.Event()                         # still warming up
+        self.assertIn("llm=warming up", snow.status_line())
+        threading.Timer(0.6, snow.llm.warm.set).start()
+        self.run_text(snow, "wave once")
+        self.assertTrue(replies(sent)[0].startswith("The LLM is still warming up"))
+        self.assertEqual(replies(sent)[-1], "I am done")             # ran after the warm-up, no timeout
+
+    def test_sign_step_not_doubled(self):
+        snow, sent = make('{"steps":[{"skill":"sign_text","args":{"text":"Hi","speed":"med"}},'
+                          '{"skill":"mqtt_reply","args":{"topic":"fiona","msg":"I am done"}}]}')
+        self.run_text(snow, "llm: write Hi on the LED matrix and then tell me it is done")
+        self.assertEqual(len([n for n, a in snow.hw.bridge.calls if n == "sign_show"]), 1)
+
     def test_person_near_waves(self):
         snow, sent = make()
         snow.world.near = True

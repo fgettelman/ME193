@@ -87,6 +87,8 @@ def main():
     ap.add_argument("--tag", default="run")
     ap.add_argument("--ssh", help="arduino@<board ip> to read RAM and temperature")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--sign-check", action="store_true",
+                    help="also apply the code-side check that adds a dropped sign step (what Snow-Q runs)")
     a = ap.parse_args()
 
     llm = LLM([a.url])
@@ -106,6 +108,8 @@ def main():
             row["parse"] = True
             plan = P.validate(obj)
             row["valid"] = True
+            if a.sign_check:
+                plan, row["sign_added"] = P.ensure_sign_text(it["cmd"], plan)
             if it.get("expect") == "refuse":
                 row["correct"] = not any(s["skill"] in ACTUATORS for s in plan["steps"])
                 row["why"] = "" if row["correct"] else "acted on a refuse command"
@@ -129,7 +133,8 @@ def main():
     walls = sorted(r.get("wall_s", 0) for r in rows if "wall_s" in r)
     med = lambda k: statistics.median([r[k] for r in rows if r.get(k)] or [0])  # noqa: E731
     p95 = walls[min(len(walls) - 1, int(round(0.95 * len(walls))) - 1)] if walls else 0
-    print(f"\n{llm.model} grammar={a.grammar} n={n}")
+    print(f"\n{llm.model} grammar={a.grammar} sign_check={a.sign_check} n={n}"
+          + (f", sign step added {sum(bool(r.get('sign_added')) for r in rows)}x" if a.sign_check else ""))
     print("| model | grammar | parse % | valid % | correct % | latency median s | p95 s | "
           "prompt tok/s | gen tok/s | gen tokens | RSS MB | temp C |")
     print(f"| {llm.model} | {a.grammar} | {pct('parse'):.0f} | {pct('valid'):.0f} | {pct('correct'):.0f} | "

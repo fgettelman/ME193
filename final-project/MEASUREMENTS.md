@@ -66,6 +66,21 @@ twinkle), copied example values, and acting on 5 of 7 refuse commands. Two of th
 deg) were blocked by the validator before anything moved. Cold start (empty prompt cache) takes over
 60 s: the ~1000-token system prompt at 12 tok/s.
 
+
+### Dropped sign steps in two-part commands (2026-12-07)
+Qwen 0.5B often drops "write X on the matrix" when it is the second part of a command
+("blink the scarf white for 10 seconds and write Happy Hanukkah on the LED matrix" -> scarf only).
+| fix tried | 42-command set (grammar on) | 8 two-part commands: message reached the sign |
+|---|---|---|
+| original prompt (baseline) | 45 % correct, 95 % valid | 3/8 |
+| + rule "do EVERY part … each its own step" + a two-part example | 36 % (lost 4: it copied the example, e.g. "glow white" got a sign step) | — |
+| + rule only | 45 % (no plan changed at all) | still drops it |
+| grammar spelling out every allowed number (0-60, 0-120) | 43 % correct, 98 % valid; but "arm to 300°" moved instead of an explained refusal, and one command looped | — |
+| **code check `plan.ensure_sign_text` (kept)** | unchanged (never triggers on this set) | **7/8** (the 8th: model wrote duration_s=500, rejected as a whole) |
+
+Kept: original prompt + original grammar + the code check. Prompt edits don't work reliably on a 0.5B model;
+a deterministic check on the user's own words does.
+
 ## Stage 5: camera neural net
 | | value |
 |---|---|

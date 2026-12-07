@@ -66,10 +66,12 @@ def llm_keeper():
                     world.pause.clear()
                 print(f"LLM {llm.model} at {u}, warm-up {time.monotonic() - t:.1f} s")
                 warmed = u
+                llm.warm.set()
             except Exception as e:
                 print(f"LLM warm-up failed: {e}")
         elif not u:
             warmed = None
+            llm.warm.clear()
         time.sleep(15)
 
 

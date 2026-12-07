@@ -153,6 +153,53 @@ def validate(plan):
     return {"steps": clean}
 
 
+# --- safety net for the small model: "write X on the matrix" must reach the sign ---------------
+# Qwen 0.5B sometimes drops the sign step from two-part commands ("blink white for 10 s and write
+# Happy Hanukkah on the LED matrix" -> scarf only). The sign text is easy to find in the command
+# itself, so if the plan has no sign step, add one. Only for an explicit "<verb> X on the
+# matrix/sign/screen/display"; "put a tree on the matrix" (an icon) is left to the model.
+_SIGN_VERB_RE = re.compile(r"\b(?:write|type|scroll|spell|say)\s+", re.I)
+_SIGN_TAIL_RE = re.compile(
+    r"""["'“”‘’]?(?P<text>[^"“”]+?)["'“”‘’]?\s+on\s+(?:the\s+|your\s+)?(?:led\s+)?"""
+    r"""(?:matrix|sign|screen|display)\b(?P<rest>.*)$""", re.I | re.S)
+
+
+def sign_request(command):
+    """-> (text, starts_command) for 'write X on the LED matrix' in a command, else None."""
+    for v in _SIGN_VERB_RE.finditer(command):
+        m = _SIGN_TAIL_RE.match(command, v.end())
+        if not m:
+            continue
+        text = m.group("text").strip()
+        if re.search(r"\b(?:and|then)\b|,", text, re.I):
+            continue                     # spans two clauses: not a clean "write X on the matrix"
+        if not text or len(text) > 40 or not PRINTABLE_RE.match(text):
+            return None
+        return text, command[:v.start()].strip() == ""
+    return None
+
+
+def ensure_sign_text(command, plan):
+    """Add the sign step the LLM forgot. -> (plan, added: bool). plan must already be validated."""
+    steps = plan["steps"]
+    if any(s["skill"] in ("sign_text", "sign_icon") for s in steps):
+        return plan, False
+    req = sign_request(command)
+    if not req or len(steps) >= S.MAX_STEPS:
+        return plan, False
+    text, first = req
+    speed = "slow" if re.search(r"\bslow(?:ly)?\b", command, re.I) else (
+        "fast" if re.search(r"\b(?:fast|quick(?:ly)?)\b", command, re.I) else "med")
+    step = {"skill": "sign_text", "args": {"text": text, "speed": speed}}
+    if first:
+        at = 0                           # "write X on the matrix and then ..." -> sign first
+    else:
+        at = len(steps)                  # "... and write X on the matrix" -> before the final replies
+        while at > 0 and steps[at - 1]["skill"] == "mqtt_reply":
+            at -= 1
+    return validate({"steps": steps[:at] + [step] + steps[at:]}), True
+
+
 def parse_llm_json(text):
     """Pull the first {...} object out of free-form model output (Stage 2, no grammar)."""
     t = text.strip()
@@ -195,6 +242,10 @@ def _q(s):          # a JSON string literal as a GBNF literal, e.g. "\"red\""
 
 
 def _int_rule(lo, hi):
+    # Small ranges are spelled out. Wide ones (duration 0-60, angle 0-120) are any 1-3 digit number
+    # ON PURPOSE: "move your arm to 300 degrees" then gets an explained refusal from the validator
+    # ("angle 300 outside 0-120"). Spelling out 0-120 was tried (2026-12-07): the model then picked an
+    # allowed angle and moved instead of refusing, and one command looped (MEASUREMENTS.md).
     if hi - lo <= 20:
         return "(" + " | ".join(f'"{v}"' for v in range(hi, lo - 1, -1)) + ")"
     return "[0-9] | [1-9] [0-9] | [1-9] [0-9] [0-9]"

@@ -98,7 +98,9 @@ class Snow:
         elif st == BUSY and sk:
             parts.append(sk)                     # e.g. "thinking (LLM)"
         parts.append(f"uptime {self.uptime()}")
-        parts.append(f"llm={'ok ' + self.llm.model if self.llm and self.llm.url else 'offline'}")
+        llm_ok = self.llm and self.llm.url
+        warming = llm_ok and getattr(self.llm, "warm", None) is not None and not self.llm.warm.is_set()
+        parts.append(f"llm={('warming up ' if warming else 'ok ') + self.llm.model if llm_ok else 'offline'}")
         parts.append(f"cam={w.cam} {w.fps:.1f}fps")
         parts.append(f"near={'yes' if w.near else 'no'} visitors={w.visitors}")
         if self.p:
@@ -288,9 +290,22 @@ class Snow:
             if kind == "fast":
                 plan = payload
             else:
-                self.on_step(0, 0, "thinking (LLM)")
                 if not self.llm:
                     raise ConnectionError("no LLM configured")
+                warm = getattr(self.llm, "warm", None)
+                if warm is not None and not warm.is_set():
+                    # Right after start-up the LLM is still reading its instructions (~1 min).
+                    # Wait for it instead of timing out; /status shows this, /stop cancels it.
+                    self.on_step(0, 0, "waiting for the LLM to warm up")
+                    self.publish(S.REPLY_TOPIC, "The LLM is still warming up (about 1 min after start). "
+                                 "Your command will run as soon as it's ready.")
+                    end = time.monotonic() + S.LLM_WARM_WAIT_S
+                    while not warm.wait(0.5):
+                        if self.cancel.is_set():
+                            raise P.Cancelled("stopped while waiting for the LLM")
+                        if time.monotonic() > end:
+                            raise TimeoutError("the LLM didn't finish warming up")
+                self.on_step(0, 0, "thinking (LLM)")
                 self.world.pause.set()
                 try:
                     raw, lt = self.llm.plan(payload)
@@ -300,6 +315,9 @@ class Snow:
                 tm["raw"] = raw[:400]
                 t = time.monotonic()
                 plan = P.validate(P.parse_llm_json(raw))
+                plan, added = P.ensure_sign_text(payload, plan)   # small model dropped "write X on the matrix"?
+                if added:
+                    tm["fixed"] = "added the sign step the LLM left out"
                 tm["validate_ms"] = round((time.monotonic() - t) * 1000, 2)
             tm["plan"] = plan
             if self.cancel.is_set():
