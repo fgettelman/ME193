@@ -1,0 +1,42 @@
+#!/Library/Frameworks/Python.framework/Versions/3.14/bin/python3
+"""
+mqtt_pub: publish one message, like mosquitto_pub.
+
+    tools/mqtt_pub -t ME193/q/fiona/cmd -m "/status"
+    tools/mqtt_pub -t ME193/q/fiona/cmd -m 'Type "Hi" on the LED matrix and then send back on MQTT on topic fiona message "I am done"'
+
+Connects with MQTT over WebSockets to ws://test.mosquitto.org:8080 (the assignment's broker).
+Flags: -h host, -p port, -t topic, -m message.
+"""
+
+import argparse
+import sys
+import uuid
+
+import paho.mqtt.client as mqtt
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=False, description=__doc__)
+    ap.add_argument("-h", "--host", default="test.mosquitto.org")
+    ap.add_argument("-p", "--port", type=int, default=8080)
+    ap.add_argument("-t", "--topic", required=True)
+    ap.add_argument("-m", "--message", required=True)
+    ap.add_argument("--help", action="help")
+    a = ap.parse_args()
+
+    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"mqtt_pub-{uuid.uuid4().hex[:8]}",
+                    transport="websockets")
+    c.ws_set_options(path="/")
+    c.connect(a.host, a.port, keepalive=30)
+    c.loop_start()
+    info = c.publish(a.topic, a.message, qos=1)
+    info.wait_for_publish(timeout=10)
+    c.loop_stop()
+    c.disconnect()
+    if not info.is_published():
+        sys.exit("publish failed (no connection to the broker?)")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,56 @@
+#!/Library/Frameworks/Python.framework/Versions/3.14/bin/python3
+"""
+mqtt_sub: subscribe and print messages, like mosquitto_sub (Ctrl+C to stop).
+
+    tools/mqtt_sub -t fiona -v
+    tools/mqtt_sub -t fiona -t ME193/q/fiona/status -v
+
+Connects with MQTT over WebSockets to ws://test.mosquitto.org:8080 (the assignment's broker).
+Flags: -h host, -p port, -t topic (repeatable), -v also print the topic, -T show the time.
+"""
+
+import argparse
+import sys
+import time
+import uuid
+
+import paho.mqtt.client as mqtt
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=False, description=__doc__)
+    ap.add_argument("-h", "--host", default="test.mosquitto.org")
+    ap.add_argument("-p", "--port", type=int, default=8080)
+    ap.add_argument("-t", "--topic", action="append", required=True)
+    ap.add_argument("-v", "--verbose", action="store_true", help="print the topic before each message")
+    ap.add_argument("-T", "--time", action="store_true", help="print the time before each message")
+    ap.add_argument("--help", action="help")
+    a = ap.parse_args()
+
+    def on_connect(c, u, flags, rc, props=None):
+        if rc != 0:
+            print(f"connect failed: {rc}", file=sys.stderr)
+            return
+        for t in a.topic:
+            c.subscribe(t)
+        print(f"[subscribed to {', '.join(a.topic)} on ws://{a.host}:{a.port}]", file=sys.stderr)
+
+    def on_message(c, u, m):
+        text = m.payload.decode(errors="replace")
+        pre = (time.strftime("%H:%M:%S ") if a.time else "") + (m.topic + " " if a.verbose else "")
+        print(pre + text, flush=True)
+
+    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"mqtt_sub-{uuid.uuid4().hex[:8]}",
+                    transport="websockets")
+    c.ws_set_options(path="/")
+    c.on_connect, c.on_message = on_connect, on_message
+    c.reconnect_delay_set(1, 10)
+    c.connect(a.host, a.port, keepalive=30)
+    try:
+        c.loop_forever()
+    except KeyboardInterrupt:
+        c.disconnect()
+
+
+if __name__ == "__main__":
+    main()
