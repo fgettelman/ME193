@@ -6,6 +6,14 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Snow-Q: run the final project app (class start)",
+      "type": "shell",
+      "command": "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3 tools/class_start.py",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
+    },
+    {
       "label": "Snow-Q: camera viewer",
       "type": "shell",
       "command": "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3 tools/camera_view.py",

@@ -22,7 +22,16 @@ import tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.join(HERE, "unoq_app")
-BOARD_HOST = "10.247.137.90"
+def _saved_host(default):
+    """Board IP found by tools/class_start.py (.board_host), else the default."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.', ".board_host")) as f:
+            return f.read().strip() or default
+    except OSError:
+        return default
+
+
+BOARD_HOST = _saved_host("10.247.137.90")
 APP_ID = "user:snow-q"
 REMOTE_DIR = "~/ArduinoApps/snow-q"
 CONTAINER = "snow-q-main-1"

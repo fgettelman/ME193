@@ -3,6 +3,11 @@
 > `fiona` is a placeholder for the student's lowercase first name; it gets replaced once confirmed.
 > Git: all work for this project lives on the `final-project` branch of the ME193 repo, inside `final-project/`. Never stage files outside this folder.
 
+> **"Run the final project app"** (or "start Snow-Q for class"): run `python3 tools/class_start.py` from this folder.
+> It finds the board (saves the IP in `.board_host`), starts the LLM server and the Snow-Q app if needed, waits for a
+> warm LLM, runs `tools/class_check.py` (instructor's exact command + `/status`) and opens the camera viewer.
+> Report READY or what's wrong. Don't redeploy or change code unless something fails.
+
 ## 0. Who you are and how to work with me
 
 You are helping me build my ME193 final project: an on-device LLM agent running on an Arduino UNO Q, packaged as a talking/reacting snowman. I am a student; I will test every stage on the real hardware myself.

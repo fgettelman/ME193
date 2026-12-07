@@ -19,6 +19,7 @@ frames for 3 s (app stopped, camera unplugged, or the board is busy).
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import threading
@@ -45,9 +46,18 @@ while true; do
 done"""
 
 
+def _saved_host(default):
+    """Board IP found by tools/class_start.py (.board_host), else the default."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', ".board_host")) as f:
+            return f.read().strip() or default
+    except OSError:
+        return default
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="10.247.137.90")
+    ap.add_argument("--host", default=_saved_host("10.247.137.90"))
     ap.add_argument("--scale", type=float, default=2.0)
     a = ap.parse_args()
 
