@@ -74,6 +74,11 @@ python3 tools/camera_view.py                 # live camera + person boxes (over 
 If `models/` is empty (it's git-ignored), download the person detector (Person detector: SSD-MobileNet-v1, ONNX model zoo), then upload it with `python3 deploy.py --models`:
 `curl -L -o models/ssd_mobilenet_v1_12.onnx https://github.com/onnx/models/raw/main/validated/vision/object_detection_segmentation/ssd-mobilenetv1/model/ssd_mobilenet_v1_12.onnx`
 
+**Before class / the demo:** power the board (it starts Snow-Q and the LLM by itself in about 1 min),
+then run `python3 tools/class_check.py`. It acts like the instructor: sends `/status`, the exact
+"Type "Hi" … topic fiona message "I am done"" command, `/status` while that runs, and the command with
+another reply topic, then prints PASS/FAIL for each. "4/4 passed -> ready for class" means it all works.
+
 **MQTT commands** (topic `ME193/q/fiona/cmd`, replies on `fiona`):
 
 | Command | What happens |
