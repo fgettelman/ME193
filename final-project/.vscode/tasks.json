@@ -1,0 +1,35 @@
+{
+  // Snow-Q laptop tasks. The camera viewer starts by itself when this folder opens in VS Code
+  // (VS Code asks once: "Allow automatic tasks" -> Allow). Run any task by hand with
+  // Cmd+Shift+P -> "Tasks: Run Task".
+  // Uses the laptop's main Python (it has OpenCV + paho-mqtt), not a project venv.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Snow-Q: camera viewer",
+      "type": "shell",
+      "command": "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3 tools/camera_view.py",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated", "close": false },
+      "runOptions": { "runOn": "folderOpen" }
+    },
+    {
+      "label": "Snow-Q: listen to MQTT",
+      "type": "shell",
+      "command": "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3 tools/send_cmd.py --listen",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "Snow-Q: /status",
+      "type": "shell",
+      "command": "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3 tools/send_cmd.py /status",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

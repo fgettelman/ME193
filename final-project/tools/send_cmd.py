@@ -20,7 +20,12 @@ import sys
 import threading
 import time
 
-import paho.mqtt.client as mqtt
+try:
+    import paho.mqtt.client as mqtt
+except ImportError:
+    sys.exit(f"This Python ({sys.executable}) doesn't have paho-mqtt.\n"
+             "Fix: run  deactivate  (leave the venv) and try again, or install it here:\n"
+             f"  {sys.executable} -m pip install 'paho-mqtt>=2.0'")
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "unoq_app", "python"))
 import settings as S  # noqa: E402

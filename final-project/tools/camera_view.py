@@ -4,6 +4,10 @@ See what Snow-Q's camera sees, with the neural net's person boxes, on the laptop
     python3 tools/camera_view.py                 # q or Esc closes the window
     python3 tools/camera_view.py --host 10.247.137.90
 
+Opens automatically when the final-project folder is opened in VS Code (.vscode/tasks.json).
+It can be started before the board or the app: it keeps retrying and shows a grey screen
+until frames arrive, and reconnects by itself after a redeploy or reboot.
+
 How it stays private: frames go over SSH (encrypted, only this laptop's key), never over MQTT
 or the internet. The board only saves frames while this viewer is open (it touches a flag file
 every ~0.3 s); 10 s after the window closes the board stops writing them.
@@ -16,11 +20,17 @@ frames for 3 s (app stopped, camera unplugged, or the board is busy).
 
 import argparse
 import subprocess
+import sys
 import threading
 import time
 
-import cv2
-import numpy as np
+try:
+    import cv2
+    import numpy as np
+except ImportError:
+    sys.exit(f"This Python ({sys.executable}) doesn't have OpenCV.\n"
+             "Fix: run  deactivate  (leave the venv) and try again, or install it here:\n"
+             f"  {sys.executable} -m pip install opencv-python numpy")
 
 LIVE = "~/ArduinoApps/snow-q/python/live"
 REMOTE = f"""D={LIVE}; mkdir -p $D
@@ -41,16 +51,14 @@ def main():
     ap.add_argument("--scale", type=float, default=2.0)
     a = ap.parse_args()
 
-    proc = subprocess.Popen(["ssh", "-o", "ServerAliveInterval=5", f"arduino@{a.host}", REMOTE],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    latest = {"img": None, "age": None, "t": 0.0, "err": "connecting..."}
+    latest = {"img": None, "age": None, "t": 0.0, "err": "connecting to the board..."}
+    state = {"proc": None, "stop": False}
 
-    def reader():
+    def read_stream(proc):
         f = proc.stdout
         while True:
             line = f.readline()
             if not line:
-                latest["err"] = "SSH connection closed (is the board on? laptop on Tufts_Robot?)"
                 return
             parts = line.decode(errors="replace").split()
             if not parts:
@@ -62,7 +70,22 @@ def main():
                 if img is not None:
                     latest.update(img=img, age=now - mtime, t=time.time(), err=None)
             elif parts[0] == "NOFRAME":
-                latest.update(age=None, t=time.time(), err="no frames yet: is Snow-Q running with the webcam in?")
+                latest.update(age=None, t=time.time(), err="board is up, waiting for Snow-Q's camera (app starting?)")
+
+    def reader():
+        # Keeps (re)connecting, so the window can be opened before the board or the app is up
+        # and survives board reboots / redeploys.
+        while not state["stop"]:
+            proc = subprocess.Popen(["ssh", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=5",
+                                     "-o", "ServerAliveCountMax=2", f"arduino@{a.host}", REMOTE],
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            state["proc"] = proc
+            read_stream(proc)
+            proc.kill()
+            if state["stop"]:
+                return
+            latest["err"] = f"board not reachable at {a.host}, retrying... (is it on? laptop on Tufts_Robot?)"
+            time.sleep(3)
 
     threading.Thread(target=reader, daemon=True).start()
     win = "Snow-Q camera (q to close)"
@@ -89,7 +112,9 @@ def main():
             if k in (ord("q"), 27) or cv2.getWindowProperty(win, cv2.WND_PROP_VISIBLE) < 1:
                 break
     finally:
-        proc.kill()
+        state["stop"] = True
+        if state["proc"]:
+            state["proc"].kill()
         cv2.destroyAllWindows()
         subprocess.run(["ssh", f"arduino@{a.host}", f"rm -f {LIVE}/viewer_on {LIVE}/frame.jpg"],
                        stderr=subprocess.DEVNULL)
